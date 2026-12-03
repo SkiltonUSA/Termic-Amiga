@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import zipfile
+from install_layout import check_native_layout
 
 
 def check_names(names):
@@ -90,6 +91,9 @@ def validate_assets(directory, version, lha):
                 subprocess.run([str(Path(lha).resolve()), 'xq', str(path.resolve())],
                                cwd=temp, check=True, capture_output=True)
                 check_tree(temp)
+                if (name == f'Termic-Amiga-{version}.lha' and
+                        tuple(map(int, version.split('-')[0].split('.'))) > (0, 2, 2)):
+                    check_native_layout(Path(temp) / 'Termic-Amiga')
                 if 'README.txt' in expected:
                     check_package_docs(p.relative_to(temp).as_posix() for p in Path(temp).rglob('*') if p.is_file())
                 for nested in Path(temp).rglob('*.lha'):

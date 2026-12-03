@@ -1467,3 +1467,76 @@ Windows executable. CI now produces platform ZIPs containing these files and
 runs the offline-document tests. Exact physical fresh-install acceptance of
 the complete native kit remains outstanding; this packaging update did not
 change the running Amiga or gateway.
+
+
+## Clean installation drawer (2026-12-03, development target)
+
+The development installation was migrated from 70 top-level entries to the
+launcher and native icon, README.txt, ABOUT-LICENSE.txt, Projects and Program.
+Supporting binaries, SDKs, source, configuration, relay files, old test builds,
+logs and backups now live under Program. The original starter project was
+moved into Projects/Starter; configured external project paths were retained.
+All nine configuration-file checksums matched before and after migration.
+The 64 MB project image also retained its checksum before it was mounted.
+Replaced files were backed up and each rename was journalled locally.
+
+The relocated launcher's target and native icon checks passed, as did
+TermicCheck --gui with MUI 5 and TextEditor.mcc. The local LHA and AmiPkg
+fresh-tree validation passed, alongside 150 host tests and native cross-builds.
+No published release bytes were replaced.
+
+After reconnection, native compilation and execution, CLI file access, CLI
+working directory and caller restoration all passed using a fresh synthetic
+project. Termic opened through the relocated Workbench launcher, and Help
+opened the built-in MUI 5 Guide. The Guide's menu-path documentation correction
+was installed. All nine saved configuration files still matched their originals
+after launch. Termic was left open with no active worker and the clean drawer
+visible; the gateway reservation was released.
+
+The first build harness accidentally redirected worker output to build.log,
+which the compiler also opens. AmigaDOS repeatedly retried the locked file;
+this was a test harness conflict. Separate worker log names resolved it in the
+fresh run. Recovery records and synthetic evidence remain host-local. The
+large project-image check was also moved into a separate native process after
+the synchronous bridge checksum exceeded its timeout.
+
+The drawer icon explicitly shows all files, so README, licence and the two
+folders appear with standard Workbench icons without extra .info clutter.
+The regenerated native launcher/drawer icons passed on-target validation.
+
+## 0.2.3 search, review and Shell recovery
+
+154 host tests passed, including ASan/UBSan source search and partial-review
+tests: nested paths, case matching, locations, exclusions, symlinks, binary
+and size limits, cancellation, stale hunk rejection, missing newlines, journal
+write failures, and a full 64-file review journal. All seven 68k binaries
+cross-built with 0.2.3 Beta tags.
+
+On the physical Amiga, `accept_command_recovery.py` verified the colliding
+build.log case fails before compilation, a native C app builds and runs,
+Stop interrupts an owned waiting Shell, a subsequent command succeeds and
+a missing command retains its AmigaDOS exit code. No worker ports or .busy
+locks remained. `accept_agents.py --search-review-only` verified a nested
+search result opens the correct source, a line-referenced comment persists
+without starting an agent, one change is accepted and another reverted, and
+the review window resizes to 340x280 with its MUI viewport. Synthetic screenshots
+were inspected. The suite restored clipboard, session settings, the Termic
+assign and the production application's geometry.
+
+The unchanged Mac Proxy payload again passed 97 portable checks, packaged
+GUI/stdio, mailbox and desktop lifecycle tests. The unchanged gateway passed
+13 upstream tests and the packaged five-client / 24-call ownership test.
+Windows payload provenance remains its prior successful Windows CI build;
+no new manual Windows 11 test is claimed. The exact complete AmiPkg recipe
+still needs a physical fresh-install test. Cooperative cancellation cannot
+guarantee termination of programs that ignore break signals.
+
+The installed 0.2.3 build passed its launcher/icon and MUI dependency checks;
+all nine recorded preference files retained their checksums. A rollback backup
+was retained on the Amiga. `accept_release_smoke.py` streamed the unchanged
+64 MiB project image through TermicCheck in a registered worker: CRC32 remained
+4f3b0370. During that operation 132 gateway pings succeeded, with a maximum
+observed round trip of 0.494 seconds. This measures that run, not a latency
+guarantee. Offline Tiny guide lookup, project-file reading and model inference
+all returned zero. The updated native Guide opened and closed normally, and
+no worker or gateway reservation remained afterwards.

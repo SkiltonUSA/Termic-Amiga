@@ -11,6 +11,15 @@ SOURCE = ROOT / "amiga/native"
 
 
 class NativeProtocolTests(unittest.TestCase):
+    def test_project_search(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary=Path(directory)/'search'
+            subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror',
+                '-fsanitize=address,undefined','-I',str(SOURCE),
+                *[str(SOURCE/f) for f in ['project_search.c','workspace.c','tests/test_project_search.c']],
+                '-o',str(binary)],check=True)
+            subprocess.run([str(binary)],cwd=directory,check=True)
+
     def test_workbench_artwork(self):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / 'workbench-art'

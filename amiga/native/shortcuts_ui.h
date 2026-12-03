@@ -51,7 +51,8 @@ static void show_shortcuts(void)
                 "Prompt/transcript actions apply only while that editor has focus."),
             Child, shortcut_column(
                 "/keymap  Show this reference       Right Amiga K  Open from any page\n"
-                "Right Amiga I  Tools > Process Monitor (from any workspace page)\n\n"
+                "Right Amiga I  Tools > Process Monitor (from any workspace page)\n"
+                "Right Amiga F  Find in workspace       Right Amiga U  Review edits\n\n"
                 "Not available: image paste, reasoning adjustment and subagent switching.\n"
                 "Use Right Amiga V for text paste. Symbols use US keyboard positions.\n"
                 "Selection: Ctrl Space to finish, Right Amiga C to copy. Esc returns to prompt."),

@@ -81,7 +81,9 @@ int main(int argc,char **argv)
    FreeDiskObject(d);
   }
   d=GetDiskObject(root);
-  ok=ok && d && d->do_Type==WBDRAWER;if(d)FreeDiskObject(d);
+  ok=ok && d && d->do_Type==WBDRAWER && d->do_DrawerData &&
+     (d->do_DrawerData->dd_Flags&DDFLAGS_SHOWMASK)==DDFLAGS_SHOWALL;
+  if(d)FreeDiskObject(d);
   CloseLibrary(IconBase);puts(ok?"Workbench icon validation: PASS":"Workbench icon validation: FAIL");return ok?0:20;
  }
  if(argc==2 && !strcmp(argv[1],"--make-icons")) {
@@ -90,14 +92,18 @@ int main(int argc,char **argv)
   artwork(0);artwork(1);fallback_artwork(0);fallback_artwork(1);snprintf(target,sizeof(target),"%s/Termic Amiga",root);
   ok=write_tool_icon(target);d=GetDefDiskObject(WBDRAWER);
   if(d){
-   if(d->do_DrawerData){d->do_DrawerData->dd_NewWindow.Width=640;d->do_DrawerData->dd_NewWindow.Height=320;}
+   if(d->do_DrawerData){
+    d->do_DrawerData->dd_NewWindow.Width=640;d->do_DrawerData->dd_NewWindow.Height=320;
+    /* Documents and drawers use Workbench defaults without extra .info files. */
+    d->do_DrawerData->dd_Flags=DDFLAGS_SHOWALL;d->do_DrawerData->dd_ViewModes=DDVM_BYICON;
+   }
    ok=PutDiskObject(root,d)&&ok;FreeDiskObject(d);
   }else ok=0;
   CloseLibrary(IconBase);puts(ok?"Workbench launcher and drawer icons created.":"Icon creation failed.");
   return ok?0:20;
  }
- snprintf(target,sizeof(target),"%s/TermicNative",root);
- lock=Lock(target,ACCESS_READ);if(!lock){puts("TermicNative is missing beside this launcher.");return 20;}UnLock(lock);
+ snprintf(target,sizeof(target),"%s/Program/TermicNative",root);
+ lock=Lock(target,ACCESS_READ);if(!lock){puts("Program/TermicNative is missing. Keep the complete Termic-Amiga drawer together.");return 20;}UnLock(lock);
  if(argc==2 && !strcmp(argv[1],"--check")){printf("Launcher target: %s\n",target);return 0;}
  snprintf(command,sizeof(command),"Stack 262144\nRun >NIL: <NIL: \"%s\"",target);
  return SystemTags(command,TAG_DONE)?20:0;

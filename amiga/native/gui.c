@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <workbench/workbench.h>
+#include "install_layout.h"
 
 struct Library *MUIMasterBase, *IconBase, *DiskfontBase, *AslBase;
 struct GfxBase *GfxBase;
@@ -53,6 +54,7 @@ static char project_paths[MAX_ITEMS][PATH_SIZE], task_paths[MAX_ITEMS][PATH_SIZE
     file_names[MAX_ITEMS][184];
 static char current[PATH_SIZE], opened[184], project[PATH_SIZE];
 static char project_root[PATH_SIZE] = "Termic:Projects";
+static const char *starter_project = "Termic:Project";
 static int project_count, task_count, file_count, loading, source_loaded = 1, prompt_loaded = 1;
 static struct CliConsole cli_console;
 static ULONG cli_key_event(struct IntuiMessage *im);
@@ -138,6 +140,7 @@ static void flow_tick(void), flow_changed(void), flow_completed(const char *, in
 static struct MsgPort *timer_port;
 static struct timerequest *timer_io;
 static int timer_open, timer_pending, control_registered;
+static ULONG timer_slice, job_timer_elapsed;
 static struct MsgPort control_port;
 static ULONG value(Object *o, ULONG a)
 {
@@ -471,6 +474,8 @@ static int save_current(void)
     return 1;
 }
 static void arm_timer(void);
+static int search_running(void);
+static void search_tick(void);
 static int worker_registered(const char *path)
 {
     unsigned long hash = 5381;
@@ -516,7 +521,8 @@ static int managed_path(const char *p)
 {
     const char *s = p;
     if ((strncmp(p, project_root, strlen(project_root)) || p[strlen(project_root)] != '/') &&
-        strncmp(p, "Termic:Project", 14))
+        (strncmp(p, starter_project, strlen(starter_project)) ||
+         (p[strlen(starter_project)] && p[strlen(starter_project)] != '/')))
         return 0;
     for (; *s; s++)
         if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') ||
@@ -754,13 +760,27 @@ static void load_projects(void)
 {
     char path[PATH_SIZE];
     char *name;
+    int i, have_starter = 0;
+    BPTR starter_lock, project_lock;
     loading = 1;
     DoMethod(projects, MUIM_KillNotify, MUIA_List_Active);
     scan_drawers(projects, project_root, project_paths, &project_count);
-    if (project_count < MAX_ITEMS)
+    /* A saved physical drawer can name the same project as our assign path. */
+    starter_lock = Lock((STRPTR)starter_project, ACCESS_READ);
+    for (i = 0; starter_lock && i < project_count; i++)
+    {
+        project_lock = Lock((STRPTR)project_paths[i], ACCESS_READ);
+        if (project_lock)
+        {
+            if (SameLock(starter_lock, project_lock) == LOCK_SAME) have_starter = 1;
+            UnLock(project_lock);
+        }
+    }
+    if (starter_lock) UnLock(starter_lock);
+    if (!have_starter && project_count < MAX_ITEMS)
     {
         memmove(project_paths + 1, project_paths, project_count * PATH_SIZE);
-        strcpy(project_paths[0], "Termic:Project");
+        strcpy(project_paths[0], starter_project);
         project_count++;
         DoMethod(projects, MUIM_List_InsertSingle, "Starter project", MUIV_List_Insert_Top);
     }
@@ -889,7 +909,8 @@ static void arm_timer(void)
         return;
     timer_io->tr_node.io_Command = TR_ADDREQUEST;
     timer_io->tr_time.tv_secs = 0;
-    timer_io->tr_time.tv_micro = 500000;
+    timer_slice=search_running()?10000:500000;
+    timer_io->tr_time.tv_micro = timer_slice;
     SendIO((struct IORequest *)timer_io);
     timer_pending = 1;
 }
@@ -1114,7 +1135,7 @@ static void poll_jobs(void)
         }
     editor_recolour();
     flow_tick();
-    if (any_jobs() || colour_pending)
+    if (any_jobs() || colour_pending || search_running())
         arm_timer();
 }
 static void cancel(void)
@@ -1291,6 +1312,7 @@ static void open_about(void)
 #include "shortcuts_ui.h"
 #include "editor_tools_ui.h"
 #include "change_review_ui.h"
+#include "project_search_ui.h"
 #include "taskflow_ui.h"
 #include "broadcast_ui.h"
 #include "scratchpads_ui.h"
@@ -1372,6 +1394,7 @@ static Object *build_menus(void)
     menu_item(menu, NM_BARLABEL, NULL, 0);
     menu_item(menu, "Undo", "Z", UNDO);
     menu_item(menu, "Redo", NULL, REDO);
+    menu_item(menu, "Find in workspace...", "F", PS_OPEN);
     menu = new_menu(strip, "Workspace");
     menu_item(menu, "New Task", NULL, NEWTASK);
     menu_item(menu, "Install agent instructions", NULL, INSTRUCTIONS);
@@ -1546,7 +1569,7 @@ static int build_ui(void)
     if(!profile_window) return 0;
     access_window=build_access_window();
     if(!access_window) return 0;
-    if(!flow_build_windows() || !change_build_window() || !pad_build_window() || !git_build_window())return 0;
+    if(!flow_build_windows() || !change_build_window() || !search_build_window() || !pad_build_window() || !git_build_window())return 0;
     profiles_picker_refresh();
     notify(workspace_view,MUIA_Cycle_Active,MUIV_EveryTime,UI_VIEW);
     notify(pages,MUIA_Group_ActivePage,MUIV_EveryTime,UI_PAGE);
@@ -1650,6 +1673,8 @@ int main(int argc, char **argv)
     GfxBase = (struct GfxBase *)OpenLibrary((STRPTR) "graphics.library", 37);
     AslBase = OpenLibrary((STRPTR) "asl.library", 37);
     DiskfontBase = OpenLibrary((STRPTR) "diskfont.library", 37);
+    strcpy(project_root, termic_default_project(0));
+    starter_project = termic_default_project(1);
     /* Workspace fonts retain the reference layout, with MUI role fallbacks. */
     {
         char *configured = read_preference("projects-drawer", 180);
@@ -1669,7 +1694,7 @@ int main(int argc, char **argv)
         if (!strncmp(project_root, "TMGIT:", 6) &&
             SystemTags((STRPTR) "Termic:TermicStorage", TAG_DONE))
         {
-            strcpy(project_root, "Termic:Projects");
+            strcpy(project_root, termic_default_project(0));
             storage_failed = 1;
         }
     }
@@ -1724,7 +1749,7 @@ int main(int argc, char **argv)
         arm_timer();
     if (storage_failed)
         message(
-            "Project volume could not mount. Using Termic:Projects; check TermicStorage in Shell.");
+            "Project volume could not mount. Using the local Projects drawer; check TermicStorage in Shell.");
     set(win, MUIA_Window_Open, TRUE);
     if (!value(win, MUIA_Window_Open))
         goto cleanup;
@@ -1768,7 +1793,8 @@ int main(int argc, char **argv)
             }
             if(id>=GT_OPEN && id<=GT_PR) {git_event(id);continue;}
             if(id>=SP_OPEN && id<=SP_REFRESH) {pad_event(id);continue;}
-            if(id>=CR_OPEN && id<=CR_MODE) {change_event(id);continue;}
+            if(id>=PS_OPEN && id<=PS_GO) {search_event(id);continue;}
+            if(id>=CR_OPEN && id<=CR_COMMENT) {change_event(id);continue;}
             if(id>=KB_OPEN && id<=Q_LAST) {flow_event(id);continue;}
             switch (id)
             {
@@ -2140,12 +2166,16 @@ int main(int argc, char **argv)
             {
                 WaitIO((struct IORequest *)timer_io);
                 timer_pending = 0;
-                poll_jobs();
+                search_tick();
+                job_timer_elapsed+=timer_slice;
+                if(job_timer_elapsed>=500000) {job_timer_elapsed=0;poll_jobs();}
+                if(search_running() || any_jobs() || colour_pending)arm_timer();
             }
         }
     }
     result = 0;
 cleanup:
+    project_search_close(&search_state);
     if(control_registered)RemPort(&control_port);
     if (timer_pending)
     {

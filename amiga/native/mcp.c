@@ -838,6 +838,7 @@ done:
     cJSON_Delete(q);
     return response;
 }
+#include "install_layout.h"
 int main(int argc, char **argv)
 {
     char *line = malloc(MCP_LIMIT + 2), *configured = read_preference("projects-drawer", 383),
@@ -851,7 +852,7 @@ int main(int argc, char **argv)
         free(configured);
         return 0;
     }
-    strcpy(root, configured ? configured : "Termic:Projects");
+    strcpy(root, configured ? configured : termic_default_project(0));
     free(configured);
     root[strcspn(root, "\r\n")] = 0;
     {

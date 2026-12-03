@@ -8,6 +8,7 @@
 #include <dos/dosextens.h>
 #include <dos/dostags.h>
 #include <exec/ports.h>
+#include <exec/execbase.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
 #include <stdio.h>
@@ -35,27 +36,68 @@ void _chkabort(void)
     (void)cancel_requested();
 }
 #endif
-/* Shell V47 merges diagnostics when stdout is explicitly redirected.
- * SYS_Output alone does not provide that shell-level redirection. */
+/* An asynchronous, named Shell lets the owning worker forward cooperative
+ * Stop signals. Keep the worker, port and .busy alive until the Shell has
+ * actually gone; never report cancellation while a child can still write. */
+struct CommandState {volatile LONG done;struct Task *volatile task;};
+static void command_exit(__reg("d0") LONG result,__reg("d1") struct CommandState *state)
+{
+    (void)result;state->task=FindTask(NULL);state->done=1;
+}
+static int command_task_alive(struct Task *task)
+{
+    extern struct ExecBase *SysBase;struct Node *node;
+    if(SysBase->ThisTask==task)return 1;
+    for(node=SysBase->TaskReady.lh_Head;node->ln_Succ;node=node->ln_Succ)
+        if(node==(struct Node *)task)return 1;
+    for(node=SysBase->TaskWait.lh_Head;node->ln_Succ;node=node->ln_Succ)
+        if(node==(struct Node *)task)return 1;
+    return 0;
+}
 static LONG run_command(const char *command)
 {
-    char redirected[1200], *errors;
-    LONG rc;
-    BPTR capture;
-    if (strlen(command) + 20 >= sizeof(redirected))
-        return 20;
-    capture = Open((STRPTR) ".command.log", MODE_NEWFILE);
-    if (!capture)
-        return 20;
+    char redirected[1200],name[64],*errors;struct CommandState state;
+    BPTR capture,input,output;LONG rc;unsigned ticks=0;int stopping=0,alive;
+    if(cancel_requested() || strlen(command)+80>=sizeof(redirected))return 20;
+    capture=Open((STRPTR)".command.log",MODE_NEWFILE);
+    if(!capture){puts("Cannot open .command.log. Use a separate worker output log.");return 20;}
     Close(capture);
-    snprintf(redirected, sizeof(redirected), "%s > .command.log\n", command);
+    if(!DeleteFile((STRPTR)".command.rc") && IoErr()!=ERROR_OBJECT_NOT_FOUND)return 20;
+    input=Open((STRPTR)"NIL:",MODE_OLDFILE);output=Open((STRPTR)"NIL:",MODE_NEWFILE);
+    if(!input || !output){if(input)Close(input);if(output)Close(output);return 20;}
+    memset(&state,0,sizeof(state));
+    sprintf(name,"TermicCmd.%08lx",(unsigned long)FindTask(NULL));
+    snprintf(redirected,sizeof(redirected),"FailAt 21\n%s > .command.log\nEcho $RC >.command.rc\n",command);
     fflush(stdout);
-    rc = SystemTags((STRPTR)redirected, TAG_DONE);
-    errors = read_text(".command.log", RESPONSE_LIMIT);
-    if (errors && *errors)
-        printf("%s", errors);
-    free(errors);
-    return rc;
+    rc=SystemTags((STRPTR)redirected,SYS_Input,input,SYS_Output,output,SYS_Asynch,TRUE,
+        NP_Name,name,NP_StackSize,262144,NP_ExitCode,command_exit,NP_ExitData,&state,TAG_DONE);
+    if(rc==-1){Close(input);Close(output);return 20;}
+    for(;;) {
+        if(cancel_requested() && !stopping) {
+            stopping=1;puts("Stop requested; signalling the owned Shell. Waiting for it to exit.");fflush(stdout);
+        }
+        Forbid();
+        alive=!state.done || command_task_alive(state.task);
+        if(stopping && alive && !state.done) {
+            struct Task *child=FindTask((STRPTR)name);
+            if(child)Signal(child,SIGBREAKF_CTRL_C|SIGBREAKF_CTRL_D|SIGBREAKF_CTRL_E);
+        }
+        Permit();
+        if(!alive)break;
+        Delay(5);
+        if(stopping && ++ticks==100) {
+            puts("Shell has not stopped after 10 seconds. Task remains reserved; no forced termination is attempted.");fflush(stdout);
+        }
+    }
+    errors=read_text(".command.log",RESPONSE_LIMIT);
+    if(errors && *errors)printf("%s",errors);free(errors);
+    /* The asynchronous Shell's process return value is not the command's
+     * return code. Require an explicit, freshly written Shell receipt. */
+    errors=read_text(".command.rc",32);rc=20;
+    if(errors) {char *end;long value=strtol(errors,&end,10);
+        if(end!=errors && (*end==0 || !strcmp(end,"\n")) && value>=0 && value<=255)rc=value;
+        free(errors);}
+    return stopping?20:rc;
 }
 static const char *last_build_error;
 static LONG run_build(void)
@@ -64,6 +106,15 @@ static LONG run_build(void)
     char *receipt;
     const char *message = "Build exited before Program.new was promoted. Let successful nested scripts reach EOF instead of Quit 0.\n";
     last_build_error=NULL;
+    /* Reject locked compiler output before Shell enters redirection retries.
+     * MODE_READWRITE checks availability without truncating the previous log. */
+    {BPTR log=Open((STRPTR)"build.log",MODE_READWRITE);
+     if(!log) {
+         last_build_error="build.log is locked or unwritable. Capture TermicAgent output in job.log, not build.log.";
+         puts(last_build_error);return 20;
+     }
+     Close(log);}
+
     if (!DeleteFile((STRPTR)".build-ok") && IoErr()!=ERROR_OBJECT_NOT_FOUND) {
         last_build_error="Cannot clear the previous build completion marker.";
         puts(last_build_error);
@@ -432,6 +483,7 @@ static int run_profile(void)
     if(!rc) save_text("cli-started",p->id,31);
 done: free(mode);free(previous);free(r);return rc;
 }
+#include "install_layout.h"
 int main(int argc, char **argv)
 {
     BPTR lock, old;
@@ -443,7 +495,7 @@ int main(int argc, char **argv)
     char portname[40];
     unsigned long hash = 5381;
     const char *p;
-    const char *path = "Termic:Project", *action = argc > 1 ? argv[1] : "--agent";
+    const char *path = termic_default_project(1), *action = argc > 1 ? argv[1] : "--agent";
     if (argc == 2 && !strcmp(argv[1], "--version"))
     {
         puts(version_tag + 7);

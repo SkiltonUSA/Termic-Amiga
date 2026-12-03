@@ -11,7 +11,7 @@ import accept_workflow
 from bridge_client import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 ROOT=Path(__file__).resolve().parents[2]
-PROD='SD032G:Termic-Amiga'
+PROD='SD032G:Termic-Amiga/Program'
 async def main(args):
     for name in ('gui', 'worker', 'mcp', 'probe', 'micropython'):
         if not getattr(args, name).is_file():
@@ -97,7 +97,7 @@ async def main(args):
                 raise AssertionError('Main window did not open')
             async def stop_candidate():
                 # Exercise normal MUI cleanup rather than an external break signal.
-                for title in ['Termic: Review agent changes','Termic: Scratchpads','Termic: Git branches and worktrees','Termic: Kanban board','Termic: Task queue','Termic: Commands','Termic: Keyboard shortcuts','Termic: Prompts','Termic: Agents, CLI and Scripts','Termic: Agent access']:
+                for title in ['Termic: Find in workspace','Termic: Review agent changes','Termic: Scratchpads','Termic: Git branches and worktrees','Termic: Kanban board','Termic: Task queue','Termic: Commands','Termic: Keyboard shortcuts','Termic: Prompts','Termic: Agents, CLI and Scripts','Termic: Agent access']:
                     p=await state(title)
                     if p['address']:
                         await state(title,front=True)
@@ -135,7 +135,7 @@ async def main(args):
                 if args.install_kit:
                     import accept_install
                     await accept_install.stage(ROOT,out,fixture,args.install_kit,shell,push,call)
-                if not (args.kanban_only or args.features_only or args.editor_workflow_only):
+                if not (args.kanban_only or args.features_only or args.editor_workflow_only or args.search_review_only):
                     await accept_workflow.stage(ROOT,out,fixture,shell,push,call)
                 if args.kanban_only or args.features_only:
                     import accept_kanban
@@ -150,6 +150,9 @@ async def main(args):
                 if args.editor_workflow_only:
                     import accept_editor_workflow
                     await accept_editor_workflow.stage(ROOT,out,fixture,shell,push,call)
+                if args.search_review_only:
+                    import accept_search_review
+                    await accept_search_review.stage(ROOT,out,fixture,shell,push,call)
                 launched=True
                 await shell('Protect '+fixture+'/TermicProfilesTest +e\nProtect '+fixture+'/TermicAgent +e\nProtect '+fixture+'/TermicMCP +e\nRun >NIL: <NIL: '+fixture+'/TermicProfilesTest')
                 p=await wait_main()
@@ -169,6 +172,9 @@ async def main(args):
                     if args.monitor_task:
                         import accept_monitor_task
                         await accept_monitor_task.exercise(ROOT,out,fixture,shell,push,call,state,click,capture,menu,args)
+                    return
+                if args.search_review_only:
+                    await accept_search_review.exercise(ROOT,out,fixture,shell,push,call,state,click,capture,menu)
                     return
                 if args.editor_workflow_only:
                     await accept_editor_workflow.exercise(ROOT,out,fixture,shell,push,call,state,click,capture)
@@ -341,6 +347,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['gui','worker','mcp','probe','micropython']:p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--output',type=Path,default=ROOT/'.context/agents-acceptance')
+    p.add_argument('--search-review-only',action='store_true',help='Exercise incremental search and individual change review with comments')
     p.add_argument('--editor-workflow-only',action='store_true',help='Exercise native MUI editing, save/build/run, failure recovery and compact shortcuts')
     p.add_argument('--host-agent', action='append', choices=['claude','cursor'], default=[], help='Run an authenticated host agent read/write/build and resume test')
     p.add_argument('--providers', action='store_true', help='Exercise Claude/Cursor native profiles with synthetic MCP clients')

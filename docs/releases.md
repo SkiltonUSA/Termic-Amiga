@@ -1,9 +1,16 @@
 # Release policy
 
-Termic Amiga releases use versioned Git tags (`v0.2.2-beta`), matching native
+Termic Amiga releases use versioned Git tags (`v0.2.3-beta`), matching native
 version strings, clear release notes, separate platform downloads and SHA-256
 checksums. Beta releases are marked as GitHub prereleases. This is the project's
 packaging policy; the no-PNG rule is a user requirement, not a general GitHub rule.
+
+Native packages after 0.2.2 use the [clean drawer layout](installation-layout.md):
+only the launcher/icon, README.txt, ABOUT-LICENSE.txt, Projects and Program at
+the application root. Binaries, configuration, source, SDKs and supporting files
+belong in Program. The package builder, AmiPkg validator and release validator
+reject extra root entries. Do not modify historical archive bytes to retrofit
+this layout.
 
 ## No PNGs or screenshots
 
@@ -64,7 +71,7 @@ Before upload:
 ```sh
 python3 -m unittest discover -s scripts/amiga -p 'test_*.py'
 python3 scripts/amiga/release_policy.py --repository . \
-  --directory /path/to/assets --version 0.2.2-beta --lha /path/to/lha
+  --directory /path/to/assets --version 0.2.3-beta --lha /path/to/lha
 ```
 
 Also run upstream AmiPkg validation, the packaged Proxy smoke/mailbox/desktop

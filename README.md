@@ -1,6 +1,6 @@
 # Termic Amiga
 
-**Native MUI development workspace for AmigaOS. Version 0.2.2 Beta.**
+**Native MUI development workspace for AmigaOS. Version 0.2.3 Beta.**
 
 Termic runs on the Amiga using MUI 5 and native 68k tools. It includes an
 editable code workspace, CLI console, offline Tiny assistant and Processors
@@ -11,21 +11,22 @@ panel. Cloud-agent access uses the separately downloadable Mac or Windows AI Pro
 Captured on the Amiga using the production MUI widgets and synthetic
 demonstration data. [More screenshots and capture details](docs/screenshots.md).
 The Amiga screenshots show the 0.2.0 development build with the contrast and
-Guide improvements now included in 0.2.2 Beta.
+Guide improvements retained in this release. The search and review images below
+show the new 0.2.3 feature candidate on the same Amiga.
 
 ## Downloads
 
 | Download | Where it runs | Purpose |
 | --- | --- | --- |
-| [Termic Amiga 0.2.2 Beta LHA](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Termic-Amiga-0.2.2-beta.lha) | AmigaOS 3.2, 68020+ | Application, source, offline Tiny, MicroPython and SDK kit. |
-| [AmiPkg entry](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/termic-amiga.json) | Amiga | Pinned fresh-install recipe and dependency requirements. |
-| [Termic AI Proxy for Mac](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Termic-AI-Proxy-macOS.zip) | Apple Silicon macOS | Standalone 0.2.0 Beta app for Codex, Claude and Cursor. |
-| [Termic AI Proxy for Windows](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Termic-AI-Proxy-Windows.zip) | Windows 11 x64 | Portable 0.2.0 Beta app with Python/Qt included. Extract the complete folder and open Termic AI Proxy.exe. |
-| [Amiga-MCP multi-client bridge](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Amiga-MCP-MultiClient-macOS-arm64.zip) | Apple Silicon macOS | Shared gateway with up to 64 MCP sessions and a 32-request queue. |
-| [Optional standalone Process Monitor](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Termic-Process-Monitor-0.2.2-beta.lha) | Amiga | Process tools outside the integrated Termic window. |
-| [Offline README](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/README.txt) | All platforms | Plain-text edition of this README. |
-| [About and licences](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/ABOUT-LICENSE.txt) | All platforms | Credits, component notices and complete Termic licence. |
-| [SHA-256 checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/SHA256SUMS) | Host | Verify every download. |
+| [Termic Amiga 0.2.3 Beta LHA](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/Termic-Amiga-0.2.3-beta.lha) | AmigaOS 3.2, 68020+ | Application, source, offline Tiny, MicroPython and SDK kit. |
+| [AmiPkg entry](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/termic-amiga.json) | Amiga | Pinned fresh-install recipe and dependency requirements. |
+| [Termic AI Proxy for Mac](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/Termic-AI-Proxy-macOS.zip) | Apple Silicon macOS | Standalone 0.2.0 Beta app for Codex, Claude and Cursor. |
+| [Termic AI Proxy for Windows](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/Termic-AI-Proxy-Windows.zip) | Windows 11 x64 | Portable 0.2.0 Beta app with Python/Qt included. Extract the complete folder and open Termic AI Proxy.exe. |
+| [Amiga-MCP multi-client bridge](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/Amiga-MCP-MultiClient-macOS-arm64.zip) | Apple Silicon macOS | Shared gateway with up to 64 MCP sessions and a 32-request queue. |
+| [Optional standalone Process Monitor](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/Termic-Process-Monitor-0.2.3-beta.lha) | Amiga | Process tools outside the integrated Termic window. |
+| [Offline README](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/README.txt) | All platforms | Plain-text edition of this README. |
+| [About and licences](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/ABOUT-LICENSE.txt) | All platforms | Credits, component notices and complete Termic licence. |
+| [SHA-256 checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/SHA256SUMS) | Host | Verify every download. |
 
 The Mac and Windows Proxy packages include their Python runtimes. The Amiga-MCP gateway is the
 multi-client upstream build, version 0.1.0 Alpha, packaged separately from
@@ -38,13 +39,26 @@ and declares TextEditor.mcc 15.56 and AmiSSL 5.27 dependencies. For existing
 installations, use the [upgrade instructions](docs/amipkg-release.md) to preserve
 projects, preferences, task memory and credentials.
 
-[0.2.2 Beta release notes](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.2-beta)
+[0.2.3 Beta release notes](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.3-beta)
 record verification and installation limits. Older release downloads are
 retained as maintainer-only drafts; historical source tags remain public.
 PNG screenshots are not release assets or installed files. See the
 [release policy](docs/releases.md).
 
-## Included in 0.2.2 Beta
+## Included in 0.2.3 Beta
+
+- Clean Workbench drawer: launcher, README, licence, Projects and Program.
+- Incremental **Find in workspace** (Right Amiga F), with source locations.
+- **Accept/Revert change** and line-referenced review comments added to task instructions.
+- Cooperative Stop reaches the owned Shell; locked compiler logs fail before launch.
+- Background large-file checksums keep the shared MCP gateway responsive.
+
+![Find in workspace on MUI 5](docs/screenshots/workspace-search.png)
+
+![Review one change at a time](docs/screenshots/selected-change.png)
+
+See [search, review and recovery](docs/search-review-recovery.md) for behavior,
+bounds and recovery instructions. These additions retain:
 
 - Offline `README.txt` and `ABOUT-LICENSE.txt` in every application download.
 - Native colour Workbench launcher and `Termic-Amiga` installation drawer.
@@ -73,9 +87,27 @@ this exact version still requires target acceptance.
 The Workbench launcher is named **Termic Amiga**, inside **Termic-Amiga**.
 On the development Amiga the drawer is `SD032G:Termic-Amiga`. The launcher
 uses a frameless colour icon with an Amiga checker-ball badge and a distinct
-selected state. It finds the application beside itself without requiring an existing `Termic:`
-assign. `BuildNative` creates the launcher and its native `.info` icon;
-`"Termic:Termic Amiga" --make-icons` regenerates the tool and drawer icons.
+selected state. In the current source, it finds `Program/TermicNative` without
+requiring an existing `Termic:` assign. The app assigns `Termic:` to **Program**.
+`BuildNative` keeps the launcher at the top level; running
+`"SD032G:Termic-Amiga/Termic Amiga" --make-icons` regenerates its native icons.
+
+Version 0.2.3 uses this layout. Historical 0.2.2 archives retain their original
+flat layout:
+
+```text
+Termic-Amiga/
+  Termic Amiga          (application and native .info icon)
+  README.txt
+  ABOUT-LICENSE.txt
+  Projects/             (local projects, including Starter)
+  Program/              (binaries, configuration, tools, SDK, source and Guide)
+```
+
+Logs, backups, relay files and acceptance tools also belong under Program.
+Existing projects on another volume stay there. See
+[drawer layout and migration](docs/installation-layout.md) before upgrading.
+Screenshots never belong in an installation or release archive.
 
 Shared palette colours keep editor, CLI, activity and Guide text readable when
 Workbench has no free exclusive colour pens. Guide links are orange, with

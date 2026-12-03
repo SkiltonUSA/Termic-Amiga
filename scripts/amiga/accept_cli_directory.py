@@ -8,7 +8,7 @@ from bridge_client import DEFAULT_BRIDGE
 
 async def main(args):
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
-    fixture='SD032G:Termic-Amiga/Acceptance/cli-directory-'+str(int(time.time()))
+    fixture='SD032G:Termic-Amiga/Program/Acceptance/cli-directory-'+str(int(time.time()))
     (out/'fixture.json').write_text(json.dumps({'fixture':fixture}))
     async with Bridge(DEFAULT_BRIDGE,fixture) as b:
         assert 'TermicJob.' not in await b.call('amiga_list_ports',{})
@@ -35,7 +35,7 @@ async def main(args):
                 values=await v.read_many('job.log','.result','caller-directory.txt','.command.log')
                 assert values['.result'].strip()=='0',values
                 assert '> '+command in values['job.log'],values
-                assert values['caller-directory.txt'].strip().lower().endswith(':dev/termic'),values
+                assert values['caller-directory.txt'].strip().casefold() == 'SD032G:Termic-Amiga'.casefold(),values
                 header=next(line[len('Working directory: '):] for line in values['job.log'].splitlines() if line.startswith('Working directory: '))
                 assert header.lower().endswith(sub.lower()),values
                 if index==0:assert values['.command.log'].strip().lower()==header.lower(),values

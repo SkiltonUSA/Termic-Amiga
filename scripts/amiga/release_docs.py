@@ -16,7 +16,7 @@ COMPONENTS = {
     'release': 'Termic Amiga release and separate host applications',
 }
 QUICK_START = {
-    'native': 'Open the Termic-Amiga drawer and double-click Termic Amiga.\nKeep TermicNative beside the launcher. Back up existing installations first.\nMUI 5 must already be installed. See the installation section below.',
+    'native': 'Open the Termic-Amiga drawer and double-click Termic Amiga.\nKeep the Program and Projects drawers beside the launcher. Back up existing installations first.\nMUI 5 must already be installed. See the installation section below.',
     'monitor': 'Open Program from Workbench. Read ReadMe for process-control limitations.\nThe same monitor is integrated into the main Termic application.',
     'proxy': 'Mac: open Termic AI Proxy.app. Windows: extract the complete folder and\nopen Termic AI Proxy.exe, keeping _internal beside it. Configure the gateway\non port 55110 and your separately installed Codex, Claude or Cursor CLI.',
     'bridge': 'Open Start-Amiga-MCP.command. An existing connected DevBench backend\non port 55010 and its Amiga-side bridge are required. Clients use 55110.\nStarts paused; follow Gateway-Setup.txt before enabling. Reuse an existing\ngateway rather than starting a second instance against the same backend.',

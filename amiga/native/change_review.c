@@ -43,7 +43,7 @@ int review_load(struct ChangeReview *review,const char *root)
             *existed=cJSON_GetObjectItem(item,"existed");struct ReviewEntry *row=&review->entries[review->count];
         if(!cJSON_IsString(name) || !agent_source_name(name->valuestring) || strlen(name->valuestring)>=sizeof(row->name) ||
            !cJSON_IsNumber(slot) || slot->valuedouble!=slot->valueint || slot->valueint<0 ||
-           slot->valueint>=REVIEW_MAX || !cJSON_IsBool(existed))goto done;
+           slot->valueint>REVIEW_MAX || !cJSON_IsBool(existed))goto done;
         for(i=0;i<review->count;i++)if(review->entries[i].slot==slot->valueint ||
             workspace_name_equal(review->entries[i].name,name->valuestring))goto done;
         strcpy(row->name,name->valuestring);row->slot=slot->valueint;row->existed=cJSON_IsTrue(existed);review->count++;
@@ -149,4 +149,118 @@ char *review_diff_preview(const char *root,int index,int *coarse)
  after=read_text(path,SOURCE_LIMIT);
  result=before && after?review_unified(before,after,row->name,coarse):NULL;
  free(before);free(after);return result;
+}
+
+/* Use the displayed diff's alignment so a selected change is exactly what
+ * Accept/Revert operates on, including the bounded large-change fallback. */
+static unsigned long review_hash(const char *s)
+{
+    unsigned long h=2166136261UL;
+    while(*s)h=((h^(unsigned char)*s++)*16777619UL)&0xffffffffUL;
+    return h;
+}
+static int review_pair(const char *root,int index,char **before,char **after,struct ChangeReview *set)
+{
+    char path[512];
+    *before=*after=NULL;
+    if(!review_load(set,root) || index<0 || index>=set->count)return 0;
+    if(!snapshot_path(path,root,set->entries[index].slot,0))return 0;
+    *before=read_text(path,SOURCE_LIMIT);
+    if(snapshot_path(path,root,set->entries[index].slot,1))*after=read_text(path,SOURCE_LIMIT);
+    return *before && *after;
+}
+int review_hunks(const char *root,int index,struct ReviewHunk *hunks,int capacity,int *coarse)
+{
+    struct ChangeReview set;char *a=NULL,*b=NULL,*diff=NULL,*p,*next;
+    struct DiffLine *al=NULL,*bl=NULL;size_t na=0,nb=0,ai=0,bi=0;
+    int count=0,active=0,k,result=-1;unsigned long ah,bh;
+    *coarse=0;
+    if(!review_pair(root,index,&a,&b,&set))goto done;
+    if(!strcmp(a,b)){result=0;goto done;}
+    diff=review_unified(a,b,set.entries[index].name,coarse);
+    al=diff_lines(a,&na);bl=diff_lines(b,&nb);
+    if(!diff || !al || !bl)goto done;
+    ah=review_hash(a);bh=review_hash(b);p=diff;
+    for(k=0;k<3;k++){p=strchr(p,'\n');if(!p)goto done;p++;}
+    while(*p) {
+        struct ReviewHunk *h;
+        next=strchr(p,'\n');next=next?next+1:p+strlen(p);
+        if(*p==' ') {active=0;ai++;bi++;}
+        else if(*p=='-' || *p=='+') {
+            if(!active) {
+                if(count>=capacity){result=-2;goto done;}
+                h=hunks+count++;memset(h,0,sizeof(*h));
+                h->before_hash=ah;h->after_hash=bh;
+                h->a_start=ai<na?(unsigned)(al[ai].text-a):(unsigned)strlen(a);
+                h->b_start=bi<nb?(unsigned)(bl[bi].text-b):(unsigned)strlen(b);
+                h->a_end=h->a_start;h->b_end=h->b_start;
+                h->a_line=(unsigned)ai+1;h->b_line=(unsigned)bi+1;active=1;
+            }
+            h=hunks+count-1;
+            if(*p=='-') {h->a_end+=(unsigned)al[ai++].length;h->a_count++;}
+            else {h->b_end+=(unsigned)bl[bi++].length;h->b_count++;}
+        }
+        p=next;
+    }
+    result=count;
+done:free(a);free(b);free(diff);free(al);free(bl);return result;
+}
+static char *review_splice(const char *base,unsigned start,unsigned end,const char *part,unsigned first,unsigned last)
+{
+    size_t n=strlen(base),m=strlen(part),size;char *out;
+    if(start>end || end>n || first>last || last>m)return NULL;
+    size=n-(end-start)+(last-first);if(size>SOURCE_LIMIT)return NULL;
+    out=malloc(size+1);if(!out)return NULL;
+    memcpy(out,base,start);memcpy(out+start,part+first,last-first);
+    memcpy(out+start+last-first,base+end,n-end+1);return out;
+}
+int review_resolve_hunk(const char *root,int index,const struct ReviewHunk *hunk,int revert)
+{
+    struct ChangeReview set;struct ReviewHunk *all=NULL;struct ReviewEntry *row;
+    char *a=NULL,*b=NULL,*current=NULL,*replacement=NULL,path[512],snapshot[512];
+    int n,coarse,i,j,slot,ok=0;
+    all=malloc(REVIEW_HUNKS*sizeof(*all));if(!all)return 0;
+    n=review_hunks(root,index,all,REVIEW_HUNKS,&coarse);
+    for(i=0;i<n;i++)if(!memcmp(all+i,hunk,sizeof(*hunk)))break;
+    if(i>=n)goto done;
+    if(n==1){ok=review_resolve(root,index,revert);goto done;}
+    if(!review_pair(root,index,&a,&b,&set))goto done;
+    if(review_hash(a)!=hunk->before_hash || review_hash(b)!=hunk->after_hash)goto done;
+    row=set.entries+index;
+    if(!path_at(path,root,row->name))goto done;
+    current=read_text(path,SOURCE_LIMIT);if(!current || strcmp(current,b))goto done;
+    replacement=revert?review_splice(b,hunk->b_start,hunk->b_end,a,hunk->a_start,hunk->a_end):
+                       review_splice(a,hunk->a_start,hunk->a_end,b,hunk->b_start,hunk->b_end);
+    if(!replacement)goto done;
+    /* Copy-on-write snapshots. An interrupted journal save cannot alter the
+     * previous baseline. Leave old snapshots for journal .bak recovery. */
+    for(slot=0;slot<=REVIEW_MAX;slot++) {
+        for(j=0;j<set.count;j++)if(set.entries[j].slot==slot)break;
+        if(j==set.count)break;
+    }
+    if(slot>REVIEW_MAX)goto done;
+    if(!snapshot_path(snapshot,root,slot,0) || !save_text(snapshot,revert?a:replacement,SOURCE_LIMIT))goto done;
+    if(!snapshot_path(snapshot,root,slot,1) || !save_text(snapshot,revert?replacement:b,SOURCE_LIMIT))goto done;
+    row->slot=slot;if(!revert)row->existed=1;
+    if(!review_save(&set,root))goto done;
+    /* A failed source write leaves a conflict, never permission to overwrite
+     * a subsequent user edit. The preceding journal is kept in .json.bak. */
+    ok=!revert || save_text(path,replacement,SOURCE_LIMIT);
+done:free(all);free(a);free(b);free(current);free(replacement);return ok;
+}
+char *review_hunk_preview(const char *root,int index,const struct ReviewHunk *hunk)
+{
+    struct ChangeReview set;char *a=NULL,*b=NULL,*out=NULL,*diff;int coarse;
+    if(!review_pair(root,index,&a,&b,&set))goto done;
+    if(review_hash(a)!=hunk->before_hash || review_hash(b)!=hunk->after_hash ||
+       hunk->a_start>hunk->a_end || hunk->a_end>strlen(a) ||
+       hunk->b_start>hunk->b_end || hunk->b_end>strlen(b))goto done;
+    a[hunk->a_end]=0;b[hunk->b_end]=0;
+    diff=review_unified(a+hunk->a_start,b+hunk->b_start,set.entries[index].name,&coarse);
+    if(diff) {
+        out=malloc(strlen(diff)+200);
+        if(out)sprintf(out,"Change at original line %u, generated line %u\n%s",hunk->a_line,hunk->b_line,diff);
+        free(diff);
+    }
+done:free(a);free(b);return out;
 }

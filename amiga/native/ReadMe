@@ -1,4 +1,4 @@
-TERMIC AMIGA WORKSPACE 0.2.2 BETA
+TERMIC AMIGA WORKSPACE 0.2.3 BETA
 
 Native MUI development workspace for AmigaOS 3.x: projects and independent
 source-copy tasks, embedded source editing, offline Tiny and cloud agents,
@@ -40,14 +40,14 @@ Git repositories require long filenames (PFS3/SFS or FFS with long names).
 
 INSTALL
 Unpack into a new drawer. In an Amiga Shell:
-  Assign Termic: SD032G:Termic-Amiga
+  Assign Termic: SD032G:Termic-Amiga/Program
   Execute Termic:InstallSDK
   Execute Termic:InstallUI
   Execute Termic:BuildNative
-  "Termic:Termic Amiga" --make-icons
+  "SD032G:Termic-Amiga/Termic Amiga" --make-icons
 Replace SD032G:Termic-Amiga with your chosen drawer. BuildNative builds the
 Termic Amiga Workbench launcher and creates its native .info icon. Double-click
-Termic Amiga to start the workspace; the launcher finds TermicNative in its own
+Termic Amiga to start the workspace; the launcher finds Program/TermicNative in the Program
 drawer, without relying on an existing Termic: assign. The application then
 assigns Termic: to that drawer. PNG screenshots are never installed.
 Text editors use shared screen-colour pens, so code, CLI and activity text

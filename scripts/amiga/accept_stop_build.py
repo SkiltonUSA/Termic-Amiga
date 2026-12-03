@@ -17,7 +17,7 @@ async def main(options):
     out.mkdir(parents=True, exist_ok=True)
     (out / 'passed.json').unlink(missing_ok=True)
     parent = json.loads((out.parent / 'passed.json').read_text())['fixture']
-    assert parent.startswith('SD032G:Termic-Amiga/Acceptance/execution-')
+    assert parent.startswith('SD032G:Termic-Amiga/Program/Acceptance/execution-')
     assert parent.rsplit('-', 1)[-1].isdigit()
     fixture = parent + '/stop-build-' + str(int(time.time()))
     lock = RelayLock(default_state())
@@ -73,7 +73,8 @@ async def main(options):
                 assert result['cancelled'] and not result['success'] and result['exit_code']==20, result
                 assert (await pull('.result')).strip() == '20'
                 log = await pull('job.log')
-                assert 'BUILD_STOP_FIXTURE' in log and 'Finished with exit code 20.' in log
+                assert 'signalling the owned Shell' in log and 'Finished with exit code 20.' in log
+                assert 'BUILD_STOP_FIXTURE' not in log, 'Cancelled build continued past Wait'
                 ports = await bridge.call('amiga_list_ports', {})
                 digest = 5381
                 for byte in fixture.encode('ascii'): digest = (digest*33+byte)&0xffffffff

@@ -72,3 +72,12 @@ history protection, output updates and unsent draft preservation.
 ### Mac AI Proxy
 
 ![Proxy demonstration mode](screenshots/ai-proxy.png)
+
+## Workspace search and individual review
+
+`workspace-search.png` and `selected-change.png` show synthetic fixtures from
+the written `accept_agents.py --search-review-only` suite for 0.2.3. Search
+opened a nested source match; a comment was saved to task instructions, one
+change accepted and the other reverted. Original settings and clipboard were
+restored. These documentation images are excluded from source archives and
+all installable packages.

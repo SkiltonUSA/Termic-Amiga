@@ -41,11 +41,11 @@ def entry(archive, url, version):
                 ' Quit 20', 'EndIf']},
             {'op': 'copyTree', 'src': 'Termic-Amiga', 'dest': 'Programs/Termic-Amiga'},
             {'op': 'placeFile', 'src': 'Termic-Amiga.info', 'dest': 'Programs'},
-            {'op': 'makeAssign', 'name': 'Termic', 'path': 'SYS:Programs/Termic-Amiga'},
+            {'op': 'makeAssign', 'name': 'Termic', 'path': 'SYS:Programs/Termic-Amiga/Program'},
             {'op': 'postScript', 'lines': [
-                'FailAt 10', 'Stack 262144', 'Assign Termic: SYS:Programs/Termic-Amiga',
+                'FailAt 10', 'Stack 262144', 'Assign Termic: SYS:Programs/Termic-Amiga/Program',
                 'Execute Termic:InstallSDK', 'Execute Termic:InstallUI', 'Termic:TermicCheck',
-                '"Termic:Termic Amiga" --make-icons',
+                '"SYS:Programs/Termic-Amiga/Termic Amiga" --make-icons',
                 'Echo "Termic installed. Open the Termic Amiga Workbench icon."']}
         ]}
     }

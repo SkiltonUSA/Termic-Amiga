@@ -1,7 +1,7 @@
 @DATABASE Termic.guide
 @INDEX Index
 @NODE MAIN "Termic Amiga - User Guide"
-@{b}Termic Amiga 0.2.2 Beta@{ub}
+@{b}Termic Amiga 0.2.3 Beta@{ub}
 Current source: offline Tiny and integrated Processors tab.
 Native MUI development workspace for AmigaOS 3.2 / 68020+.
 
@@ -93,15 +93,19 @@ contains source; GitHub releases include kits and pinned AmiPkg entries.
 
 Unpack a kit into a new drawer. In an Amiga Shell, for example:
 
-  Assign Termic: SD032G:Termic-Amiga
+  Assign Termic: SD032G:Termic-Amiga/Program
   Execute Termic:InstallSDK
   Execute Termic:InstallUI
   Execute Termic:BuildNative
-  "Termic:Termic Amiga" --make-icons
+  "SD032G:Termic-Amiga/Termic Amiga" --make-icons
 
 Replace SD032G:Termic-Amiga with your installation drawer. Double-click
-Termic Amiga afterwards. The Workbench launcher finds TermicNative beside
-it without needing an existing Termic: assign; the app sets that assign.
+Termic Amiga afterwards. The Workbench launcher finds Program/TermicNative without needing an
+existing Termic: assign; the app assigns Termic: to Program.
+Keep only the launcher, README.txt, ABOUT-LICENSE.txt, Projects and Program
+at the top level. Local projects belong in Projects, including Starter.
+Configuration, tools, SDKs, source, logs and backups belong under Program.
+Existing projects on other volumes keep their configured location.
 Use one installation at a time. InstallUI does not replace the MUI core.
 Source files belong in Source; Termic.guide belongs beside TermicNative.
 
@@ -157,6 +161,15 @@ commands are ghosted. Find (magnifier) searches from the start; Find Next
 Source files have a 32 KiB limit. Files containing literal ESC bytes or
 unreadable/binary/oversize content are not editable. Instructions have an
 8 KiB limit. A failed save leaves the previous file available.
+
+Edit > Find in workspace (Right Amiga F) searches source and named guidance
+files in the selected project/task workspace, including subdirectories.
+Search is case-insensitive, reports one result per matching line, and opens
+that line with Open or a double-click. Stop/Close cancels scanning. Switching
+workspaces requires a new search. Limits: 128 matching lines, 4096 directory
+entries, eight directory levels and 32 KiB per file. Binary files, links,
+logs, task state, SDK/Tools and nested Tasks are excluded. Skips and limits
+are reported. The current editor's Find/Next controls remain available.
 
 See @{"Prompts and instructions" LINK Prompts}, @{"Clipboard" LINK Sharing} and @{"Keyboard shortcuts" LINK Menus}.
 @ENDNODE
@@ -345,6 +358,7 @@ Help: Contents... opens this manual in the native MUI 5 help window.
       Keyboard shortcuts opens the black reference of active bindings.
 
 @{"Prompt library and project instructions" LINK Prompts}
+Right Amiga F opens Find in workspace; Right Amiga U opens Review agent edits.
 Right Amiga P opens Prompts; Right Amiga K opens keyboard shortcuts.
 Right Amiga E opens Agents / CLI / Scripts; Right Amiga M opens MCP settings.
 Right Amiga I opens Tools > Process Monitor from any workspace page.
@@ -392,14 +406,14 @@ Termic's Project/Edit menus belong to its application window. Workbench's
 Tools menu and additional ToolsDaemon menus belong to Workbench.
 
 For an existing ToolsDaemon installation, open ToolsPrefs and add a
-Development menu title (Menu checkbox). Drag the TermicNative Workbench
+Development menu title (Menu checkbox). Drag the Termic Amiga Workbench
 icon into its window to create a launcher, then move it under that title.
 A Workbench command uses the stack size from Termic's generated icon
 (262144 bytes). Choose an unused key if you want a launcher shortcut.
 
 To add a User guide entry, create a Shell/CLI command such as:
 
-  SYS:Utilities/MultiView Work:TermicNative/Termic.guide
+  SYS:Utilities/MultiView Work:Termic-Amiga/Program/Termic.guide
 
 Use the real installation path for both entries. Termic: is assigned when
 Termic starts; an absolute path lets a Workbench launcher work before it
@@ -523,7 +537,7 @@ Classic AmigaOS has no process isolation: review code before running it.
 @ENDNODE
 
 @NODE About "Version, support and credits"
-Termic Amiga 0.2.2 Beta. Native version source: Source/version.h.
+Termic Amiga 0.2.3 Beta. Native version source: Source/version.h.
 Project > About... and the About toolbar button show version and credits.
 AmigaDOS can inspect all three executable version tags:
 
@@ -765,7 +779,11 @@ Right Amiga U opens agent edit review. Unified diff uses a black background:
 green + additions, red - removals and blue headers. View also offers
 Before / after. Large changes use replacement alignment to bound work on
 68k; all lines remain visible. Missing final newlines are marked.
-Accept/Revert applies to the whole file. Accept keeps the edit. Revert asks for confirmation, restores the original
+Select a change below the file list for a focused diff. Accept change keeps
+that change; Revert change restores just that part. Other changes remain
+pending. Add to task appends a comment with its filename and generated line
+to task instructions; it does not start an agent. Accept file and Revert file
+resolve all remaining changes. Revert asks for confirmation, restores the original
 and retains generated contents in .bak. A new file moves to .bak. Later
 user edits cause a conflict and are never overwritten by review.
 

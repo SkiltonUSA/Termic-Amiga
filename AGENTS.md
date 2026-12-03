@@ -2,6 +2,12 @@
 
 Read docs/releases.md before packaging or publishing.
 
+- Keep the installed Termic-Amiga top level to Termic Amiga (and its .info),
+  README.txt, ABOUT-LICENSE.txt, Projects and Program. Supporting files,
+  configuration, SDKs, source, logs, backups and acceptance tools go under
+  Program. Termic: points to Program. Never relocate external user projects
+  merely to tidy an installation. Follow docs/installation-layout.md.
+
 - Publish this project only to SkiltonUSA/Termic-Amiga. Never push the original
   desktop Termic repository as part of Amiga work.
 - PNG files and screenshots must never be release assets, appear in release

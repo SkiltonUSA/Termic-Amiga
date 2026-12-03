@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "version.h"
+#include "checksum.h"
 extern struct ExecBase *SysBase;
 const char stack_size[]="$STACK:65536";
 const char version_tag[]=TERMIC_VERSION_TAG("TermicCheck");
@@ -26,6 +27,7 @@ static void library(const char *name,unsigned version,unsigned revision)
 }
 int main(int argc,char **argv)
 {
+    if(argc==3 && !strcmp(argv[1],"--checksum"))return termic_checksum(argv[2]);
     int gui_only=argc==2 && !strcmp(argv[1],"--gui");
     if(argc==2 && !strcmp(argv[1],"--version")){puts(version_tag+7);return 0;}
     check("68020 or newer CPU",(SysBase->AttnFlags & (AFF_68020|AFF_68030|AFF_68040))!=0);

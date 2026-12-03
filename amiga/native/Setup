@@ -1,4 +1,4 @@
-; Execute after assigning Termic: to this installation drawer.
+; Execute after assigning Termic: to this installation's Program drawer.
 FailAt 10
 Stack 262144
 SetEnv VBCC Termic:SDK/vbcc_target_m68k-amigaos

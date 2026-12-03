@@ -12,7 +12,12 @@ The recipe requires AmigaOS 3.2, 68020+, **MUI 5.0 already installed**, and
 deliberately omits the catalog's MUI 3.8 package. MUI core is never installed or
 replaced by the Termic kit.
 
-The fresh-install destination is `SYS:Programs/Termic-Amiga`. The preflight
+The fresh-install destination is `SYS:Programs/Termic-Amiga`. In the current
+source, the launcher and documents stay at its top level, local projects live
+in `Projects`, and all supporting files live in `Program`. `Termic:` points to
+`SYS:Programs/Termic-Amiga/Program`. See [layout migration](installation-layout.md)
+when upgrading a flat installation. The published 0.2.2 kit predates this layout.
+The preflight
 refuses an existing drawer so that a reinstall cannot overwrite configuration
 or tasks. The post-install script assigns `Termic:`, extracts the pinned SDK
 archives, installs the bundled native Git/MicroPython tools and runs
@@ -27,14 +32,10 @@ certificate configuration is still needed for verified HTTPS. The checker
 verifies versions/files, not certificate validity, network connectivity, GitHub
 login or API access. `TermicCheck --gui` checks only CPU, OS, MUI and TextEditor.
 
-For an existing installation, close Termic and finish workers, back up the
-installation, and replace only program binaries, Source, ReadMe, Termic.guide
-and build/install scripts. Include `Termic Amiga`, its `.info` icon, and the
-matching `Termic-Amiga.info` drawer icon. Back up the legacy
-`TermicNative.info` to avoid duplicate launch icons. Copy the bundled Tools/Tiny drawer as well when
-upgrading from a version without Tiny. Preserve Config, Projects, task drawers, Prompts,
-ENV settings and keys. Run the dependency checker afterwards. The fresh-install
-recipe intentionally does not automate upgrades into a populated drawer.
+For an existing installation, close Termic and finish workers, then follow the
+[layout migration procedure](installation-layout.md). Do not unpack over a live
+installation. Preserve configuration, projects, task drawers, prompts, ENV
+settings and keys. The fresh-install recipe refuses populated destinations.
 
 ## Reproducible host commands
 
@@ -51,15 +52,15 @@ The current source also requires the offline Tiny drawer built using
 ```sh
 python3 scripts/amiga/package_native.py \
   --downloads downloads --binaries binaries --tiny /path/to/Tiny \
-  --output Termic-Amiga-0.2.2-beta.lha --lha /path/to/lha
+  --output Termic-Amiga-0.2.3-beta.lha --lha /path/to/lha
 
 python3 scripts/amiga/package_amipkg.py \
-  --archive Termic-Amiga-0.2.2-beta.lha \
-  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Termic-Amiga-0.2.2-beta.lha \
-  --version 0.2.2-beta --output termic-amiga.json
+  --archive Termic-Amiga-0.2.3-beta.lha \
+  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/Termic-Amiga-0.2.3-beta.lha \
+  --version 0.2.3-beta --output termic-amiga.json
 ```
 
-These commands describe the 0.2.2 Beta release. For subsequent builds, select
+These commands describe the 0.2.3 Beta release. For subsequent builds, select
 a new version and its actual archive URL; never reuse a published URL for
 changed bytes.
 The URL must identify the exact bytes uploaded. Use a new output filename for
@@ -71,7 +72,7 @@ Clone the upstream authoring catalog and client separately, then validate:
 
 ```sh
 python3 scripts/amiga/validate_amipkg.py \
-  --archive Termic-Amiga-0.2.2-beta.lha --entry termic-amiga.json \
+  --archive Termic-Amiga-0.2.3-beta.lha --entry termic-amiga.json \
   --catalog /path/to/amiga-pkg --client /path/to/amipkg --lha /path/to/lha
 ```
 

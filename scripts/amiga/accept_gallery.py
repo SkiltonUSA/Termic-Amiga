@@ -13,9 +13,9 @@ def require_cli_assign(assigns):
 
 async def main(args):
  out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
- stage='SD032G:Termic-Amiga/Acceptance/gallery-'+str(int(time.time()))
+ stage='SD032G:Termic-Amiga/Program/Acceptance/gallery-'+str(int(time.time()))
  (out/'stage.json').write_text(json.dumps({'stage':stage}))
- async with Bridge(args.server,'SD032G:Termic-Amiga/Relay',reservation_path=args.reservation_file) as b:
+ async with Bridge(args.server,'SD032G:Termic-Amiga/Program/Relay',reservation_path=args.reservation_file) as b:
   assert 'TermicJob.' not in await b.call('amiga_list_ports',{}),'Worker active'
   assert await b.read('request.json') is None,'Relay busy'
   if not args.only or 'cli-editable.png' in args.only:

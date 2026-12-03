@@ -16,6 +16,7 @@ import urllib.request
 from fetch_micropython import fetch as fetch_micropython
 from release_policy import check_tree, check_lha_names
 from release_docs import write_docs
+from install_layout import check_native_layout
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "amiga/native"
@@ -82,11 +83,13 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         stage = Path(directory) / "Termic-Amiga"
         stage.mkdir()
+        program = stage / "Program"
+        program.mkdir()
         for name in ("TermicNative", "TermicAgent", "TermicStorage", "TermicMCP", "TermicCheck"):
             binary = args.binaries / name
             if binary.read_bytes()[:4] != b"\x00\x00\x03\xf3":
                 raise ValueError(f"Not an Amiga Hunk executable: {name}")
-            shutil.copyfile(binary, stage / name)
+            shutil.copyfile(binary, program / name)
         launcher = args.binaries / "TermicLauncher"
         if launcher.read_bytes()[:4] != b"\x00\x00\x03\xf3":
             raise ValueError("Not an Amiga Hunk executable: TermicLauncher")
@@ -98,37 +101,37 @@ def main():
                 raise ValueError("Not a Workbench DiskObject: " + name)
             shutil.copyfile(icon, destination)
         for script in SCRIPTS:
-            shutil.copyfile(SOURCE / script, stage / script)
-        (stage / "Source").mkdir()
+            shutil.copyfile(SOURCE / script, program / script)
+        (program / "Source").mkdir()
         for path in sorted(SOURCE.glob("*")):
             if path.suffix in (".c", ".h"):
-                shutil.copyfile(path, stage / "Source" / path.name)
-        shutil.copytree(SOURCE / "vendor", stage / "Source/vendor")
-        shutil.copytree(ROOT / "amiga/apps/process-monitor", stage / "apps/process-monitor")
-        shutil.copytree(SOURCE / "Project", stage / "Project")
-        shutil.copytree(SOURCE / "Project", stage / "Template")
-        shutil.copytree(SOURCE / "Project", stage / "Source/Template")
-        shutil.copytree(SOURCE / "Examples", stage / "Examples")
-        shutil.copytree(SOURCE / "Prompts", stage / "Prompts")
-        (stage / "Tools/MicroPython").mkdir(parents=True)
+                shutil.copyfile(path, program / "Source" / path.name)
+        shutil.copytree(SOURCE / "vendor", program / "Source/vendor")
+        shutil.copytree(ROOT / "amiga/apps/process-monitor", program / "apps/process-monitor")
+        shutil.copytree(SOURCE / "Project", stage / "Projects/Starter")
+        shutil.copytree(SOURCE / "Project", program / "Template")
+        shutil.copytree(SOURCE / "Project", program / "Source/Template")
+        shutil.copytree(SOURCE / "Examples", program / "Examples")
+        shutil.copytree(SOURCE / "Prompts", program / "Prompts")
+        (program / "Tools/MicroPython").mkdir(parents=True)
         for name in runtime_lock['files']:
-            shutil.copyfile(runtime/name, stage/"Tools/MicroPython"/name)
-        (stage/"Tools/MicroPython/micropython").chmod(0o755)
-        shutil.copyfile(SOURCE/"micropython-lock.json",stage/"Tools/MicroPython/provenance.json")
-        (stage / "Tools/Tiny").mkdir()
+            shutil.copyfile(runtime/name, program/"Tools/MicroPython"/name)
+        (program/"Tools/MicroPython/micropython").chmod(0o755)
+        shutil.copyfile(SOURCE/"micropython-lock.json",program/"Tools/MicroPython/provenance.json")
+        (program / "Tools/Tiny").mkdir()
         for name in ("tiny68k", "tiny.t68", "LICENSE", "DATA_LICENSES.md", "ReadMe", "provenance.json"):
-            shutil.copyfile(args.tiny/name, stage/"Tools/Tiny"/name)
-        (stage/"Tools/Tiny/tiny68k").chmod(0o755)
-        (stage / "Config").mkdir()
-        (stage / "Config/api-key").write_text("")
-        (stage / "Config/model").write_text("gpt-5-mini\n")
-        (stage / "SDK").mkdir()
+            shutil.copyfile(args.tiny/name, program/"Tools/Tiny"/name)
+        (program/"Tools/Tiny/tiny68k").chmod(0o755)
+        (program / "Config").mkdir()
+        (program / "Config/api-key").write_text("")
+        (program / "Config/model").write_text("gpt-5-mini\n")
+        (program / "SDK").mkdir()
         for name in manifest:
-            shutil.copyfile(args.downloads / name, stage / "SDK" / name)
-        shutil.copyfile(SOURCE / "sdk-lock.json", stage / "SDK/sdk-lock.json")
-        shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE")
+            shutil.copyfile(args.downloads / name, program / "SDK" / name)
+        shutil.copyfile(SOURCE / "sdk-lock.json", program / "SDK/sdk-lock.json")
+        shutil.copyfile(ROOT / "LICENSE", program / "LICENSE")
         # Amiga lha preserves executable attributes from POSIX permissions.
-        for path in stage.iterdir():
+        for path in [*program.iterdir(), stage / "Termic Amiga"]:
             if path.is_file():
                 path.chmod(
                     0o755
@@ -136,8 +139,9 @@ def main():
                     else 0o644
                 )
         write_docs(stage, "native")
+        check_native_layout(stage)
         check_tree(stage)
-        for archive in (stage/'SDK').glob('*.lha'):
+        for archive in (program/'SDK').glob('*.lha'):
             check_lha_names(archive, lha)
         subprocess.run(
             [lha, "aq", str(output), stage.name, "Termic-Amiga.info"], cwd=directory, check=True
