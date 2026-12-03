@@ -5,10 +5,10 @@ Amiga task composer to Codex, Claude Code or Cursor on your host computer.
 It bundles Python, Qt and the MCP client. The three vendor CLIs and the
 DevBench bridge are separate prerequisites.
 
-The current release provides separate [Mac](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Termic-AI-Proxy-macOS.zip)
-and [Windows](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.2-beta/Termic-AI-Proxy-Windows.zip)
+The current release provides separate [Mac](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-AI-Proxy-macOS.zip)
+and [Windows](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-AI-Proxy-Windows.zip)
 downloads, each with its own Python and Qt runtime. Both proxy applications
-remain version 0.2.0 Beta; Termic Amiga 0.2.2 changes the native UI and packaging.
+are version 0.2.1 Beta, including the explicit bridge Recovery dialog.
 The Windows x64 executable and dependencies come unchanged from successful CI run
 [45086711499](https://github.com/SkiltonUSA/Termic-Amiga/actions/runs/45086711499),
 which passed portable, packaged GUI/stdio, mailbox and desktop lifecycle checks.
@@ -229,7 +229,7 @@ worktrees, sync/commit and confirmed PR creation. Install Git and GitHub CLI
 no AI model is involved. See [Task workflow](task-workflow.md#git-branches-host-worktrees-and-github)
 for repository/branch setup and dirty-worktree protection.
 
-## Bridge recovery in the development build
+## Bridge recovery (0.2.1 Beta)
 
 Stop the proxy, then choose Recovery to inspect gateway state, enable it after
 explicit Workbench inspection, or release the proxy's own verified-idle

@@ -81,3 +81,16 @@ opened a nested source match; a comment was saved to task instructions, one
 change accepted and the other reverted. Original settings and clipboard were
 restored. These documentation images are excluded from source archives and
 all installable packages.
+
+
+## Follow-ups and recovery (0.2.4 Beta)
+
+The native capture uses `accept_agents.py --messages-only` on the physical
+Amiga with synthetic Tiny commands. It shows completed messages and the black
+composer after failure recovery. The Proxy capture uses the packaged 0.2.1
+app's `accept_desktop.py` suite against a synthetic MCP gateway. Neither image
+contains user projects, tokens or account data.
+
+![Completed follow-ups](screenshots/follow-up-messages.png)
+
+![Proxy recovery](screenshots/proxy-recovery.png)

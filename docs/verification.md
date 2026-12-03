@@ -1560,6 +1560,6 @@ preferences. This is automated acceptance, not a human usability sign-off.
 
 Written suite: `scripts/amiga/accept_agents.py --messages-only` with the same
 binary/probe/runtime arguments as the other isolated UI suites. Evidence is
-kept outside install/release directories. The physical fresh AmiPkg run is a
-separate opt-in `scripts/amiga/accept_amipkg.py` check; its result must be
-recorded separately before claiming that installation path is verified.
+kept outside install/release directories. The physical fresh AmiPkg run remains unverified. Its first library inventory
+was followed by loss of the target connection, before Termic installation.
+See [the installation status](amipkg-release.md#physical-installation-status).

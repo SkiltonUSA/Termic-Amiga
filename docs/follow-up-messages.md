@@ -1,6 +1,6 @@
 # Follow-up messages and recovery
 
-The current development build adds **Workspace > Follow-up messages**
+Termic Amiga 0.2.4 Beta adds **Workspace > Follow-up messages**
 (Right Amiga T). This is a separate composer, available while the selected
 task's instructions are locked by a worker. It does not replace `task.txt`.
 
@@ -9,7 +9,9 @@ composer. A draft stays attached to that workspace if you switch tasks. Close
 an empty composer and reopen it to choose a different workspace. Each entry
 keeps the task's saved agent profile, model, read-only setting and conversation
 resume setting. Unsaved profile changes in Settings are not used. Changing
-those saved settings before dispatch pauses the entry for inspection.
+those saved profile settings before dispatch pauses the entry for inspection.
+A blank model still inherits the provider or global default at dispatch;
+the queue does not freeze account credentials or global provider defaults.
 
 Choose **Resume** to enable delivery. Messages run in arrival order, one at a
 time, when their target workspace is idle and a worker slot is available.

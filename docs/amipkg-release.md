@@ -52,15 +52,15 @@ The current source also requires the offline Tiny drawer built using
 ```sh
 python3 scripts/amiga/package_native.py \
   --downloads downloads --binaries binaries --tiny /path/to/Tiny \
-  --output Termic-Amiga-0.2.3-beta.lha --lha /path/to/lha
+  --output Termic-Amiga-0.2.4-beta.lha --lha /path/to/lha
 
 python3 scripts/amiga/package_amipkg.py \
-  --archive Termic-Amiga-0.2.3-beta.lha \
-  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.3-beta/Termic-Amiga-0.2.3-beta.lha \
-  --version 0.2.3-beta --output termic-amiga.json
+  --archive Termic-Amiga-0.2.4-beta.lha \
+  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-Amiga-0.2.4-beta.lha \
+  --version 0.2.4-beta --output termic-amiga.json
 ```
 
-These commands describe the 0.2.3 Beta release. For subsequent builds, select
+These commands describe the 0.2.4 Beta release. For subsequent builds, select
 a new version and its actual archive URL; never reuse a published URL for
 changed bytes.
 The URL must identify the exact bytes uploaded. Use a new output filename for
@@ -72,7 +72,7 @@ Clone the upstream authoring catalog and client separately, then validate:
 
 ```sh
 python3 scripts/amiga/validate_amipkg.py \
-  --archive Termic-Amiga-0.2.3-beta.lha --entry termic-amiga.json \
+  --archive Termic-Amiga-0.2.4-beta.lha --entry termic-amiga.json \
   --catalog /path/to/amiga-pkg --client /path/to/amipkg --lha /path/to/lha
 ```
 
@@ -90,3 +90,16 @@ Validation was developed against `amiga-pkg` commit
 `66cfb9888f7d6b28d1411ff254817ee14ed4e043`. Upstream sources:
 [package authoring](https://github.com/thomas-luebker/amiga-pkg/blob/main/PACKAGING.md)
 and [AmiPkg client](https://github.com/thomas-luebker/amipkg).
+
+
+## Physical installation status
+
+The 0.2.4 native feature candidate passed its physical MUI acceptance, and its
+LHA/recipe passed host parser, dependency and fresh-tree checks. A separate
+attempt to close the remaining full native AmiPkg acceptance gap used the
+published 0.2.3 archive and an isolated client/catalog/receipt database.
+TextEditor 15.56 and AmiSSL 5.27 version checks passed, but the target connection
+dropped after the client's first library-inventory command. No Termic install
+or SDK extraction had started. The cause is not established; the gateway
+remains paused pending target inspection. Do not treat this as a successful
+physical AmiPkg installation or rerun an uncertain operation blindly.
