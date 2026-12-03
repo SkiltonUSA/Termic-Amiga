@@ -1560,8 +1560,10 @@ preferences. This is automated acceptance, not a human usability sign-off.
 
 Written suite: `scripts/amiga/accept_agents.py --messages-only` with the same
 binary/probe/runtime arguments as the other isolated UI suites. Evidence is
-kept outside install/release directories. The physical fresh AmiPkg run remains unverified. Its first library inventory
-was followed by loss of the target connection, before Termic installation.
+kept outside install/release directories. The first AmiPkg attempt lost the
+target connection during library inventory, before Termic installation. A later
+run with the official client completed installation and resumed GUI acceptance
+with the crash/reboot caveat documented below.
 See [the installation status](amipkg-release.md#physical-installation-status).
 
 
@@ -1582,3 +1584,40 @@ and worker reported 0.2.4 Beta, and the production window opened at 1000x700.
 The root contained only Projects, Program, the launcher/icon, README.txt and
 ABOUT-LICENSE.txt. Installation evidence is host-local under
 `.context/release-0.2.4/install/`; screenshots remain outside release staging.
+
+
+## Native AmiPkg 0.2.4 acceptance and caveat
+
+The official pinned AmiPkg 0.7.11 client adopted existing TextEditor/AmiSSL
+libraries, passed its dependency dry run, downloaded all 21,750,070 archive
+bytes from the public release and verified SHA-256
+`5b3f8e74bf3043425dcd772b380e26fce5a318d2a291f4f8907e11d4fe283cca`.
+The exact published recipe installed 154 files into a fresh SYS:Programs drawer,
+ran SDK/UI setup and passed all TermicCheck runtime/build checks and launcher
+icon validation. No production project was relocated.
+
+The initial fresh GUI raised `80000004` after the test sent a shutdown signal
+immediately after detecting its window. Binary CRC32 was A504E40D, matching
+production and the release. After a reboot, the production Guide worked; a
+diagnostic build then opened its Guide and closed, and the unchanged release
+executable passed with fresh workspace selection and isolated ENV settings.
+The revised harness verifies an interactive Guide before closing through MUI.
+The original crash remains unexplained; this is qualified acceptance, not a
+proven application crash fix or an uninterrupted end-to-end run.
+
+The completed installer was resumed from its receipt, never rerun. Its Latin-1
+log and an empty cleanup log exposed host test-harness readback assumptions;
+those were corrected locally. The temporary installation and diagnostic binary
+were removed, production's assignment was restored, and the gateway reservation
+was released. Host-local evidence: `.context/amipkg-physical-024/passed.json`,
+`install.json`, `install.log`, `checks.log`, `windows.txt` and the failure capture.
+
+
+After production restoration, the version-aware installed-release smoke passed
+all three offline Tiny checks: guide lookup, project-file reading and inference.
+The 64 MiB project image retained CRC32 `4f3b0370`. During its background checksum,
+129 gateway pings succeeded, with a maximum observed round trip of 0.662 seconds.
+The native MUI Guide opened and closed, no worker remained and the test released
+its gateway reservation. These are measurements from this run, not latency
+guarantees. Evidence: `.context/installed-024/passed.json` and `guide.png`, outside
+release staging.

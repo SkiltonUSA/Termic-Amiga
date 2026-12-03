@@ -134,7 +134,11 @@ Screenshots never belong in an installation or release archive.
 Shared palette colours keep editor, CLI, activity and Guide text readable when
 Workbench has no free exclusive colour pens. Guide links are orange, with
 Contents arranged as one vertical list. These changes were verified on the
-development Amiga and are included in the 0.2.2 Beta archive. The exact fresh-install recipe still needs target acceptance.
+development Amiga and are included in 0.2.4 Beta. The fresh AmiPkg recipe passed
+installation and resumed GUI checks, with an initial crash/reboot caveat; see
+[the full validation record](docs/amipkg-release.md#physical-installation-status).
+
+![Termic Amiga 0.2.4 native MUI Guide](docs/screenshots/guide.png)
 
 ![Offline Tiny profile](docs/screenshots/tiny-profile.png)
 
@@ -196,7 +200,7 @@ Start with [Termic AI Proxy for macOS and Windows 11](docs/ai-proxy.md) for
 Codex, Claude and Cursor setup, downloads and model selection.
 [Codex relay details](docs/codex-relay.md) describe the ChatGPT integration.
 
-![Termic AI Proxy 0.2.2 Beta with demonstration account status](docs/screenshots/ai-proxy.png)
+![Termic AI Proxy with demonstration account status](docs/screenshots/ai-proxy.png)
 
 See [Agents, CLI, scripts and MCP](docs/agents-and-mcp.md) for setup, client connections
 and differences from desktop Termic.
