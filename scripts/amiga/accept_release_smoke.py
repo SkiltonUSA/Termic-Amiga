@@ -1,7 +1,8 @@
-"""Opt-in installed 0.2.3 smoke: background checksum, Tiny and the native Guide."""
+"""Opt-in installed-release smoke: background checksum, Tiny and the native Guide."""
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 import time
 from bridge_client import AcceptanceRun,add_bridge_arguments,capture_png
@@ -11,6 +12,8 @@ from checksum_remote import checksum_remote
 async def main(options):
     out=options.output.resolve();out.mkdir(parents=True,exist_ok=True)
     program='SD032G:Termic-Amiga/Program'
+    root=Path(__file__).resolve().parents[2]
+    version=re.search(r'#define TERMIC_VERSION "([^"]+)"', (root/'amiga/native/version.h').read_text())[1]
     async with AcceptanceRun(out,options.server,options.reservation_file) as run:
         async with Bridge(options.server,program+'/Relay',reservation_path=run.path) as b:
             assert 'TermicJob.' not in await b.call('amiga_list_ports',{})
@@ -51,7 +54,7 @@ async def main(options):
                 if i==0:assert 'Offline guide:' in log,log
                 if i==1:assert 'RELEASE_TINY_FIXTURE' in log,log
                 results[prompt]='PASS';print('Tiny',prompt,': PASS',flush=True)
-            windows=await b.call('amiga_list_screen_windows',{});assert 'Termic Amiga 0.2.3 Beta' in windows
+            windows=await b.call('amiga_list_screen_windows',{});assert 'Termic Amiga '+version in windows
             await b.shell(program+'/ChromeProbe front')
             for direction in ('down','up'):await b.call('amiga_input_key',{'rawkey':'0x5f','direction':direction})
             for _ in range(20):
@@ -59,10 +62,10 @@ async def main(options):
                 if 'User Guide (MUI 5)' in windows:break
                 await asyncio.sleep(.5)
             else:raise AssertionError('Guide did not open')
-            await capture_png(b.session,out/'guide-023.png','Termic: User Guide (MUI 5)')
+            await capture_png(b.session,out/'guide.png','Termic: User Guide (MUI 5)')
             for direction in ('down','up'):await b.call('amiga_input_key',{'rawkey':'0x45','direction':direction})
             assert 'TermicJob.' not in await b.call('amiga_list_ports',{})
-            run.passed={'tiny':results,'guide':True,'checksum_bytes':size,'crc32':f'{crc:08x}',
+            run.passed={'version':version,'tiny':results,'guide':True,'checksum_bytes':size,'crc32':f'{crc:08x}',
                         'gateway_pings':ping_count,'maximum_ping_seconds':max_ping,'fixture':fixture}
             print(json.dumps(run.passed,indent=2))
 

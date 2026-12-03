@@ -1563,3 +1563,22 @@ binary/probe/runtime arguments as the other isolated UI suites. Evidence is
 kept outside install/release directories. The physical fresh AmiPkg run remains unverified. Its first library inventory
 was followed by loss of the target connection, before Termic installation.
 See [the installation status](amipkg-release.md#physical-installation-status).
+
+
+## 0.2.4 production upgrade
+
+On 3 December 2026, the A4000TX was upgraded to 0.2.4 Beta after the target
+restarted and the idle reservation from the interrupted package test was
+released. All 82 staged files were checksum-verified before replacement;
+existing files were copied to `Program/Backup/beta-024-1796319266` and the
+backups verified before each destination was replaced. Installed checksums
+matched the staged bytes. The nine existing configuration files checked before
+and after installation were unchanged.
+
+TermicCheck reported AmigaDOS 47.30, muimaster.library 21.227 and TextEditor.mcc
+15.56 with zero missing GUI dependencies. The launcher resolved to
+`SD032G:Termic-Amiga/Program/TermicNative`; icon validation passed. Both the GUI
+and worker reported 0.2.4 Beta, and the production window opened at 1000x700.
+The root contained only Projects, Program, the launcher/icon, README.txt and
+ABOUT-LICENSE.txt. Installation evidence is host-local under
+`.context/release-0.2.4/install/`; screenshots remain outside release staging.

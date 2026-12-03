@@ -94,12 +94,22 @@ and [AmiPkg client](https://github.com/thomas-luebker/amipkg).
 
 ## Physical installation status
 
-The 0.2.4 native feature candidate passed its physical MUI acceptance, and its
-LHA/recipe passed host parser, dependency and fresh-tree checks. A separate
-attempt to close the remaining full native AmiPkg acceptance gap used the
-published 0.2.3 archive and an isolated client/catalog/receipt database.
-TextEditor 15.56 and AmiSSL 5.27 version checks passed, but the target connection
-dropped after the client's first library-inventory command. No Termic install
-or SDK extraction had started. The cause is not established; the gateway
-remains paused pending target inspection. Do not treat this as a successful
-physical AmiPkg installation or rerun an uncertain operation blindly.
+Termic Amiga 0.2.4 Beta was installed on the A4000TX on 3 December 2026.
+The upgrade backed up existing files before replacement and verified all 82
+updated files by checksum. Launcher target, Workbench icons, MUI dependencies,
+native/worker version strings and the running 0.2.4 window passed verification.
+The nine existing configuration files checked before and after installation
+were unchanged. The application root retains its six-entry clean layout.
+Backups are under `Program/Backup/beta-024-1796319266`.
+
+The native follow-up queue and recovery features passed physical MUI acceptance;
+the LHA/recipe passed host parser, dependency and fresh-tree checks. A full
+native AmiPkg installation remains a separate validation requirement. An earlier
+attempt using the 0.2.3 archive lost the connection during library inventory,
+before Termic installation or SDK extraction. After the target restarted,
+inspection confirmed no fresh installation had been created and the idle test
+reservation was released. The cause of the interruption is not established.
+
+Published archive bytes and their checksums remain unchanged. Release notes
+record validation completed after publication; bundled documentation reflects
+the validation status at build time.

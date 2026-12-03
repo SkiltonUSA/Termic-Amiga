@@ -40,7 +40,9 @@ installations, use the [upgrade instructions](docs/amipkg-release.md) to preserv
 projects, preferences, task memory and credentials.
 
 [0.2.4 Beta release notes](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.4-beta)
-record verification and installation limits. Older release downloads are
+record verification and installation limits. The 0.2.4 upgrade is installed and
+verified on the A4000TX; see [physical installation status](docs/amipkg-release.md#physical-installation-status).
+Older release downloads are
 retained as maintainer-only drafts; historical source tags remain public.
 PNG screenshots are not release assets or installed files. See the
 [release policy](docs/releases.md).
