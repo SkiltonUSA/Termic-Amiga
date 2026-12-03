@@ -210,7 +210,7 @@ static Object *list(Object **o)
 /* Register on the active editor itself: MUI delivers active-object handlers
  * before other objects, regardless of a title bar handler's priority.
  * Each class owns its handler; unhandled events pass to TextEditor's node. */
-static Object *change_text,*broadcast_text;
+static Object *change_text,*broadcast_text,*message_editor,*recovery_text;
 static struct MUI_CustomClass *keyeditor_class;
 #include "editor_palette_ui.h"
 static ULONG keyeditor_dispatch(__reg("a0") struct IClass *cl,
@@ -274,13 +274,13 @@ static Object *editor(Object **o, int readonly)
     if(!keyeditor_class)return NULL;
     g = HGroup, Child, *o = NewObject(keyeditor_class->mcc_Class, NULL, InputListFrame, MUIA_Font,
            codefont ? (ULONG)codefont : MUIV_Font_Fixed,
-           (o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text) ? MUIA_Background : TAG_IGNORE, "2:r00000000,00000000,00000000",
-           MUIA_Termic_DarkEditor, o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text,
+           (o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text || o == &message_editor || o == &recovery_text) ? MUIA_Background : TAG_IGNORE, "2:r00000000,00000000,00000000",
+           MUIA_Termic_DarkEditor, o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text || o == &message_editor || o == &recovery_text,
            MUIA_TextEditor_ReadOnly, readonly, MUIA_TextEditor_ActiveObjectOnClick, TRUE,
            MUIA_TextEditor_ImportHook,
            MUIV_TextEditor_ImportHook_Plain, MUIA_TextEditor_ExportHook,
            MUIV_TextEditor_ExportHook_NoStyle, MUIA_TextEditor_PasteColors, FALSE,
-           MUIA_TextEditor_WrapMode, o == &transcript ? MUIV_TextEditor_WrapMode_SoftWrap : MUIV_TextEditor_WrapMode_NoWrap,
+           MUIA_TextEditor_WrapMode, (o == &transcript || o == &message_editor || o == &recovery_text) ? MUIV_TextEditor_WrapMode_SoftWrap : MUIV_TextEditor_WrapMode_NoWrap,
            MUIA_TextEditor_WrapBorder, 0, MUIA_CycleChain, 1, End,
            Child, slider = ScrollbarObject, End, End;
     set(*o, MUIA_TextEditor_Slider, slider);
@@ -474,6 +474,10 @@ static int save_current(void)
     return 1;
 }
 static void arm_timer(void);
+static void message_completed(const char *path,int result);
+static void message_tick(void);
+static int messages_pending(void);
+static int message_host_job(const char *path);
 static int search_running(void);
 static void search_tick(void);
 static int worker_registered(const char *path)
@@ -932,7 +936,8 @@ static int launch_at(const char *target, const char *action, int page)
 {
     char path[PATH_SIZE], line[512];
     BPTR in, out;
-    int i,host=!strcmp(action,"--host-git") || (!strcmp(action,"--agent") && task_uses_relay(target));
+    int i,host=!strcmp(action,"--host-git") || (!strcmp(action,"--agent") && task_uses_relay(target)) ||
+        (!strcmp(action,"--message") && message_host_job(target));
     if(host && host_job_active()) {message("A host relay is already active. Queue this task to run after it.");return 0;}
     if (busy(target))
     {
@@ -1099,6 +1104,7 @@ static void poll_jobs(void)
                 jobs[i].active = 0;
                 join(path,jobs[i].path,"state.txt");save_text(path,"Needs attention",32);
                 flow_completed(jobs[i].path,20);
+                message_completed(jobs[i].path,20);
                 if (!strcmp(current, jobs[i].path))
                     message("Worker exited without a result. Check its log and any stale .busy "
                             "drawer.");
@@ -1109,6 +1115,7 @@ static void poll_jobs(void)
                 join(path, jobs[i].path, "state.txt");
                 save_text(path, atoi(s) == 0 ? "Review" : "Needs attention", 32);
                 flow_completed(jobs[i].path,atoi(s));
+                message_completed(jobs[i].path,atoi(s));
                 task_row(jobs[i].path);
                 if (!strcmp(current, jobs[i].path))
                 {
@@ -1134,17 +1141,17 @@ static void poll_jobs(void)
             else free(s);
         }
     editor_recolour();
-    flow_tick();
-    if (any_jobs() || colour_pending || search_running())
+    flow_tick();message_tick();
+    if (any_jobs() || colour_pending || search_running() || messages_pending())
         arm_timer();
 }
-static void cancel(void)
+static void cancel_at(const char *target)
 {
     unsigned long hash = 5381;
     const char *p;
     char name[40];
     struct MsgPort *port;
-    for (p = current; *p; p++)
+    for (p = target; *p; p++)
         hash = hash * 33 + (unsigned char)*p;
     sprintf(name, "TermicJob.%08lx", hash);
     Forbid();
@@ -1155,6 +1162,7 @@ static void cancel(void)
     message(port ? "Cancellation requested. Compiler or network operation will finish unwinding."
                  : "No worker is currently registered for this workspace.");
 }
+static void cancel(void) {cancel_at(current);}
 static void restore_preferences(void)
 {
     char *s = read_preference("model", 128);
@@ -1314,6 +1322,8 @@ static void open_about(void)
 #include "change_review_ui.h"
 #include "project_search_ui.h"
 #include "taskflow_ui.h"
+#include "messages_ui.h"
+#include "recovery_ui.h"
 #include "broadcast_ui.h"
 #include "scratchpads_ui.h"
 #include "git_ui.h"
@@ -1397,6 +1407,7 @@ static Object *build_menus(void)
     menu_item(menu, "Find in workspace...", "F", PS_OPEN);
     menu = new_menu(strip, "Workspace");
     menu_item(menu, "New Task", NULL, NEWTASK);
+    menu_item(menu, "Follow-up messages...", "T", MQ_OPEN);
     menu_item(menu, "Install agent instructions", NULL, INSTRUCTIONS);
     menu_item(menu, "Mark Done", NULL, MARKDONE);
     menu_item(menu, NM_BARLABEL, NULL, 0);
@@ -1420,6 +1431,7 @@ static Object *build_menus(void)
     menu_item(menu, "Changes", "4", PAGE_CHANGES);
     menu = new_menu(strip, "Tools");
     menu_item(menu, "Process Monitor...", "I", TM_ACTIVITY_OPEN);
+    menu_item(menu, "Recovery...", "D", RC_OPEN);
     menu = new_menu(strip, "Settings");
     menu_item(menu, "Preferences", ",", SETTINGS);
     menu_item(menu, "Prompts...", "P", PL_OPEN);
@@ -1569,7 +1581,7 @@ static int build_ui(void)
     if(!profile_window) return 0;
     access_window=build_access_window();
     if(!access_window) return 0;
-    if(!flow_build_windows() || !change_build_window() || !search_build_window() || !pad_build_window() || !git_build_window())return 0;
+    if(!flow_build_windows() || !message_build_window() || !recovery_build_window() || !change_build_window() || !search_build_window() || !pad_build_window() || !git_build_window())return 0;
     profiles_picker_refresh();
     notify(workspace_view,MUIA_Cycle_Active,MUIV_EveryTime,UI_VIEW);
     notify(pages,MUIA_Group_ActivePage,MUIV_EveryTime,UI_PAGE);
@@ -1755,7 +1767,7 @@ int main(int argc, char **argv)
         goto cleanup;
     workspace_layout();
     activity_scroll_bottom(transcript);
-    flow_startup();
+    flow_startup();message_startup();
     keymap_load();
     if(monitor_fixture)workspace_select(9);
     while (!done)
@@ -1793,6 +1805,8 @@ int main(int argc, char **argv)
             }
             if(id>=GT_OPEN && id<=GT_PR) {git_event(id);continue;}
             if(id>=SP_OPEN && id<=SP_REFRESH) {pad_event(id);continue;}
+            if(id>=RC_OPEN && id<=RC_QUEUE) {recovery_event(id);continue;}
+            if(id>=MQ_OPEN && id<=MQ_CLEAR) {message_event(id);continue;}
             if(id>=PS_OPEN && id<=PS_GO) {search_event(id);continue;}
             if(id>=CR_OPEN && id<=CR_COMMENT) {change_event(id);continue;}
             if(id>=KB_OPEN && id<=Q_LAST) {flow_event(id);continue;}
@@ -2169,7 +2183,7 @@ int main(int argc, char **argv)
                 search_tick();
                 job_timer_elapsed+=timer_slice;
                 if(job_timer_elapsed>=500000) {job_timer_elapsed=0;poll_jobs();}
-                if(search_running() || any_jobs() || colour_pending)arm_timer();
+                if(search_running() || any_jobs() || colour_pending || messages_pending())arm_timer();
             }
         }
     }

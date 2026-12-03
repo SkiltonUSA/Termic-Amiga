@@ -1,7 +1,7 @@
 @DATABASE Termic.guide
 @INDEX Index
 @NODE MAIN "Termic Amiga - User Guide"
-@{b}Termic Amiga 0.2.3 Beta@{ub}
+@{b}Termic Amiga 0.2.4 Beta@{ub}
 Current source: offline Tiny and integrated Processors tab.
 Native MUI development workspace for AmigaOS 3.2 / 68020+.
 
@@ -26,6 +26,7 @@ Native MUI development workspace for AmigaOS 3.2 / 68020+.
   @{"Codex on Mac" LINK Codex}
   @{"Prompts" LINK Prompts}
   @{"Kanban and queue" LINK TaskFlow}
+  @{"Follow-up messages and recovery" LINK Messages}
   @{"Review and notes" LINK ReviewNotes}
   @{"Branches and worktrees" LINK HostGit}
   @{"Offline Tiny" LINK TINY}
@@ -359,6 +360,7 @@ Help: Contents... opens this manual in the native MUI 5 help window.
 
 @{"Prompt library and project instructions" LINK Prompts}
 Right Amiga F opens Find in workspace; Right Amiga U opens Review agent edits.
+Right Amiga T opens Follow-up messages; Right Amiga D opens Recovery.
 Right Amiga P opens Prompts; Right Amiga K opens keyboard shortcuts.
 Right Amiga E opens Agents / CLI / Scripts; Right Amiga M opens MCP settings.
 Right Amiga I opens Tools > Process Monitor from any workspace page.
@@ -537,7 +539,7 @@ Classic AmigaOS has no process isolation: review code before running it.
 @ENDNODE
 
 @NODE About "Version, support and credits"
-Termic Amiga 0.2.3 Beta. Native version source: Source/version.h.
+Termic Amiga 0.2.4 Beta. Native version source: Source/version.h.
 Project > About... and the About toolbar button show version and credits.
 AmigaDOS can inspect all three executable version tags:
 
@@ -772,6 +774,43 @@ A partial storage failure reports how many copies were queued. Inspect any
 unfinished copies before retrying. Broadcast does not start jobs by itself.
 
 @{"Review and notes" LINK ReviewNotes}  @{"Projects" LINK Projects}
+@ENDNODE
+
+@NODE Messages "Follow-up messages and recovery"
+Workspace > Follow-up messages (Right Amiga T) opens a separate composer.
+Queue a message while a task is busy without changing its instructions.
+The target is shown above the composer. A draft keeps its original target;
+close an empty composer and reopen it to choose another workspace.
+Messages keep the task's saved profile, model and read-only/resume settings.
+Changing these settings before dispatch pauses the entry for inspection.
+
+Resume enables delivery in arrival order, one message at a time. The first
+message waits until its workspace and a worker slot are free. Host relay
+requests remain serial. Pause prevents new launches; Stop cancels active work.
+Up to 16 messages of 4096 bytes are retained. Clear sent removes history.
+CLI, ARexx and script profiles are not message targets. Tiny local commands
+work; model inference still needs one short question, up to 72 ASCII bytes.
+Profile Resume controls conversation continuation, as with ordinary sends.
+
+The queue in Config/messages.json starts paused after a restart. Registered
+workers reattach. Matching receipts confirm completed deliveries; failed or
+uncertain entries need attention. Inspect the log and remove the attention
+entry before Resume. Queue a new message explicitly if a retry is appropriate.
+No automatic replay occurs. Preserve the queue, its .bak, .message.json,
+.message-result and logs if storage fails. Message text is saved locally.
+
+Tools > Recovery (Right Amiga D) shows the selected workspace's worker,
+result and locks. Refresh updates it; Task log shows output. Stop worker
+requests cancellation. Messages and Task queue open their management windows.
+Uncertain locks are kept: a missing port does not prove a launch has stopped.
+
+On the Mac/Windows AI Proxy, stop the proxy and choose Recovery. Inspect is
+read-only. Enable after inspection requires confirmation that Workbench has
+no requester or command pending. Release my idle reservation uses only the
+proxy's saved token and refuses active workers or another client's ownership.
+It uses the multi-client gateway on 55110; it never restarts a task.
+
+@{"Task queue" LINK TaskFlow}  @{"AI Proxy" LINK Codex}  @{"Troubleshooting" LINK Trouble}
 @ENDNODE
 
 @NODE ReviewNotes "Agent edit review and scratchpads"

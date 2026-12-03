@@ -13,7 +13,7 @@ import codex_relay
 from bridge_client import DEFAULT_BRIDGE
 from host_process import executable_command
 
-VERSION = '0.2.0 Beta'
+VERSION = '0.2.1 Beta'
 PROVIDERS = ('codex', 'claude', 'cursor')
 
 
@@ -91,6 +91,21 @@ def worker_entry():
                 print('Proxy stopped: ' + (codex_relay.connection_reason(error) if isinstance(error, BaseExceptionGroup) else str(error)), flush=True)
                 return 1
         return True
+    if sys.argv[1] == '--recovery-worker':
+        import proxy_recovery
+        state = Path(sys.argv[2]); action = sys.argv[3]
+        try:
+            result = asyncio.run(proxy_recovery.run(read_config(state)['bridge'],
+                state / 'bridge-reservation.json', action, '--confirmed-idle' in sys.argv))
+            payload = {'ok': True, 'status': result}
+        except Exception as error:
+            # Transport exceptions can contain protocol payloads. Keep those
+            # out of desktop evidence; our own operator errors contain no token.
+            message = proxy_recovery.explain(error)
+            payload = {'ok': False, 'error': message}
+        target = state / 'recovery-result.json'; temporary = target.with_suffix('.tmp')
+        temporary.write_text(json.dumps(payload)); temporary.replace(target)
+        return True if payload['ok'] else 1
     if sys.argv[1] == '--self-test':
         import cli_relay, relay_mcp, git_service
         from PySide6.QtWidgets import QApplication
@@ -107,7 +122,7 @@ def gui():
     from PySide6.QtGui import QDesktopServices
     from PySide6.QtCore import QUrl
     from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QFormLayout,
-        QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
+        QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
         QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
     from cli_relay import clean_env
 
@@ -120,6 +135,7 @@ def gui():
             self.setWindowTitle('Termic AI Proxy'); self.resize(860, 680)
             self.relay = QProcess(self); self.relay.finished.connect(self.finished)
             self.relay.errorOccurred.connect(self.worker_error)
+            self.recovery_process = None; self.recovery_dialog = None
             self.jobs = []; self.closing = False; self.offset = 0
             page = QWidget(); self.setCentralWidget(page); layout = QVBoxLayout(page)
             layout.setContentsMargins(24, 22, 24, 20); layout.setSpacing(14)
@@ -149,7 +165,8 @@ def gui():
             actions.addWidget(self.start_button); actions.addWidget(self.stop_button)
             self.status = QLabel('Stopped'); actions.addWidget(self.status); actions.addStretch()
             help_button = QPushButton('Setup help'); help_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl('https://github.com/SkiltonUSA/Termic-Amiga/blob/main/docs/ai-proxy.md')))
-            actions.addWidget(help_button); layout.addLayout(actions)
+            self.recovery_button = QPushButton('Recovery'); self.recovery_button.clicked.connect(self.open_recovery)
+            actions.addWidget(self.recovery_button); actions.addWidget(help_button); layout.addLayout(actions)
             self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumBlockCount(500)
             self.log.setPlaceholderText('Connection status and task progress appear here.'); layout.addWidget(self.log, 1)
             footer = QLabel('Termic-Amiga  |  ' + VERSION); footer.setStyleSheet('color: #7b8492;'); layout.addWidget(footer)
@@ -172,12 +189,74 @@ def gui():
             path = self.state / 'proxy.json'; temporary = path.with_suffix('.tmp')
             temporary.write_text(json.dumps(self.config, indent=2)); temporary.replace(path)
 
+        def open_recovery(self):
+            if self.recovery_dialog is not None:
+                self.recovery_dialog.raise_(); return
+            if self.relay.state() != QProcess.NotRunning:
+                QMessageBox.information(self, 'Recovery', 'Stop the proxy before opening Recovery.'); return
+            try: self.save()
+            except Exception as error: QMessageBox.warning(self, 'Proxy settings', str(error)); return
+            dialog = QDialog(self); self.recovery_dialog = dialog
+            dialog.setWindowTitle('Termic: Bridge recovery'); dialog.resize(680, 440)
+            layout = QVBoxLayout(dialog)
+            output = QPlainTextEdit(); output.setObjectName('recovery-output'); output.setReadOnly(True); layout.addWidget(output)
+            confirm = QCheckBox('I inspected Workbench: no requester or command is pending.'); confirm.setObjectName('recovery-confirm'); layout.addWidget(confirm)
+            row = QHBoxLayout(); layout.addLayout(row)
+            buttons = []
+            for title, action in [('Inspect', 'inspect'), ('Enable after inspection', 'enable'), ('Release my idle reservation', 'release')]:
+                button = QPushButton(title); button.setObjectName(action); buttons.append(button); row.addWidget(button)
+                button.clicked.connect(lambda _, a=action: launch(a))
+            close = QPushButton('Close'); row.addWidget(close); close.clicked.connect(dialog.close)
+            self.start_button.setEnabled(False)
+            def launch(action):
+                if self.recovery_process is not None: return
+                if action == 'enable' and not confirm.isChecked():
+                    output.setPlainText('Inspect Workbench and tick the confirmation before enabling.'); return
+                process = QProcess(dialog); self.recovery_process = process
+                for item in buttons + [close, confirm]: item.setEnabled(False)
+                (self.state / 'recovery-result.json').unlink(missing_ok=True)
+                output.setPlainText('Checking gateway...')
+                def finished(*args):
+                    if self.recovery_process is not process: return
+                    try:
+                        result = json.loads((self.state / 'recovery-result.json').read_text())
+                        if result['ok']:
+                            data = result['status']
+                            output.setPlainText('Gateway: ' + ('Enabled' if data['enabled'] else 'Paused') +
+                                '\nActive operation: ' + str(data['active'] or 'None') +
+                                '\nQueued operations: ' + str(data['queued']) +
+                                '\nReservation: ' + str(data['reservation'] or 'None') +
+                                '\nSaved proxy reservation: ' + ('Yes' if data['saved_reservation'] else 'No') +
+                                '\n' + data['reason'] + '\n\n' + data['note'])
+                        else: output.setPlainText(result['error'])
+                    except (OSError, ValueError, KeyError):
+                        output.setPlainText('Recovery did not complete. The reservation file has been preserved.')
+                    self.recovery_process = None
+                    for item in buttons + [close, confirm]: item.setEnabled(True)
+                    confirm.setChecked(False); process.deleteLater()
+                process.finished.connect(finished)
+                process.errorOccurred.connect(lambda error: finished() if error == QProcess.FailedToStart else None)
+                command = [sys.executable]
+                if not getattr(sys, 'frozen', False): command += [str(Path(__file__).resolve())]
+                process.start(command[0], command[1:] + ['--recovery-worker', str(self.state), action] +
+                    (['--confirmed-idle'] if confirm.isChecked() else []))
+            # Escape and the native close gadget must not destroy a live worker.
+            dialog.reject = lambda: None if self.recovery_process is not None else QDialog.reject(dialog)
+            def close_event(event):
+                if self.recovery_process is not None: event.ignore()
+                else: QDialog.closeEvent(dialog, event)
+            dialog.closeEvent = close_event
+            def closed(*args):
+                self.recovery_dialog = None; self.start_button.setEnabled(True); dialog.deleteLater()
+            dialog.finished.connect(closed)
+            dialog.setModal(True); dialog.show(); launch('inspect')
+
         def browse(self, provider):
             path, _ = QFileDialog.getOpenFileName(self, 'Choose ' + provider.title() + ' executable')
             if path: self.fields[provider].setText(path)
 
         def start(self):
-            if self.relay.state() != QProcess.NotRunning: return
+            if self.relay.state() != QProcess.NotRunning or self.recovery_dialog is not None: return
             try: self.save()
             except Exception as error: QMessageBox.warning(self, 'Proxy settings', str(error)); return
             (self.state / 'proxy.stop').unlink(missing_ok=True)
@@ -255,6 +334,9 @@ def gui():
                 self.jobs.remove(process); process.deleteLater()
 
         def closeEvent(self, event):
+            if self.recovery_dialog is not None:
+                if self.recovery_process is not None: event.ignore(); return
+                self.recovery_dialog.close()
             if self.relay.state() != QProcess.NotRunning:
                 self.closing = True; self.stop(); event.ignore(); return
             for job in self.jobs: job.kill(); job.waitForFinished(3000)
@@ -299,11 +381,30 @@ def gui():
                 else: phase[0] = 7; window.close()
             elif phase[0] == 5 and window.relay.state() == QProcess.NotRunning:
                 assert window.start_button.isEnabled() and not window.stop_button.isEnabled()
-                window.start_button.click(); phase[0] = 6
+                window.recovery_button.click(); phase[0] = 8
+            elif phase[0] == 8 and window.recovery_process is None:
+                dialog=window.recovery_dialog
+                assert dialog is not None and not window.start_button.isEnabled()
+                output=dialog.findChild(QPlainTextEdit,'recovery-output')
+                assert 'Gateway: Paused' in output.toPlainText(), output.toPlainText()
+                dialog.findChild(QPushButton,'enable').click()
+                assert 'tick the confirmation' in output.toPlainText()
+                dialog.findChild(QCheckBox,'recovery-confirm').setChecked(True)
+                dialog.findChild(QPushButton,'enable').click(); phase[0]=9
+            elif phase[0] == 9 and window.recovery_process is None:
+                dialog=window.recovery_dialog
+                assert 'Gateway: Enabled' in dialog.findChild(QPlainTextEdit,'recovery-output').toPlainText()
+                dialog.findChild(QPushButton,'release').click(); phase[0]=10
+            elif phase[0] == 10 and window.recovery_process is None:
+                dialog=window.recovery_dialog
+                assert 'No task has been restarted.' in dialog.findChild(QPlainTextEdit,'recovery-output').toPlainText()
+                dialog.grab().save(str(state/'recovery.png'))
+                dialog.close(); assert window.start_button.isEnabled()
+                window.start_button.click(); phase[0]=6
         timer.timeout.connect(exercise); timer.start(200)
         result = app.exec()
         if result or failed or phase[0] != 7: return 1
-        (state / 'ui-passed.json').write_text(json.dumps({'start':True,'stop':True,'restart':True,'close':True,'startup_retry':True,'disconnect_retry':True}))
+        (state / 'ui-passed.json').write_text(json.dumps({'start':True,'stop':True,'restart':True,'close':True,'startup_retry':True,'disconnect_retry':True,'recovery':True}))
         return 0
     return app.exec()
 

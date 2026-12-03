@@ -228,3 +228,10 @@ worktrees, sync/commit and confirmed PR creation. Install Git and GitHub CLI
 (`gh`) on the host and authenticate there. The credentials stay on the host;
 no AI model is involved. See [Task workflow](task-workflow.md#git-branches-host-worktrees-and-github)
 for repository/branch setup and dirty-worktree protection.
+
+## Bridge recovery in the development build
+
+Stop the proxy, then choose Recovery to inspect gateway state, enable it after
+explicit Workbench inspection, or release the proxy's own verified-idle
+reservation. Other clients' reservations are left alone. See the
+[recovery controls and limitations](follow-up-messages.md).

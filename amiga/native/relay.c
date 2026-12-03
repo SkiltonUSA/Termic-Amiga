@@ -129,7 +129,7 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
         p=&registry->items[selected];if(!profile_is_relay(p->kind)) {puts("Select a Mac agent profile.");goto end;}
     }
     if(handoff_task && strlen(handoff_task)<=8192) {task=malloc(strlen(handoff_task)+1);if(task)strcpy(task,handoff_task);}
-    else if(!handoff_task)task=read_text(host_git?".host-git-request":"task.txt",8192);
+    else if(!handoff_task)task=host_git?read_text(".host-git-request",8192):read_task_prompt();
     if(!task || !*task) {puts("Enter task instructions first.");goto end;}
     memset(&port,0,sizeof(port));port.mp_Node.ln_Name="TermicCodexRelay";
     port.mp_Node.ln_Type=NT_MSGPORT;port.mp_Flags=PA_IGNORE;port.mp_SigTask=FindTask(NULL);

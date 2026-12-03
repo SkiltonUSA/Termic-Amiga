@@ -1,5 +1,6 @@
 #include "native.h"
 #include "profiles.h"
+#include "messages.h"
 #include <dos/var.h>
 #include "version.h"
 #include "workspace.h"
@@ -248,7 +249,7 @@ static LONG run_binary(const char *binary,const char *arguments)
 }
 static int run_tiny(const struct AgentProfile *profile)
 {
-    char question[74],*task=read_text("task.txt",8192),*answer;
+    char question[74],*task=read_task_prompt(),*answer;
     char *entry;LONG result=20;int local;
     if(cancel_requested())goto done;
     local=tiny_local(task);if(local){result=local>0?0:20;goto done;}
@@ -491,6 +492,7 @@ int main(int argc, char **argv)
     int directory_named=0,have_directory_name;
     int result = 20;
     FILE *f;
+    struct Followup *pending=NULL;unsigned long message_id=0;
     struct MsgPort port;
     char portname[40];
     unsigned long hash = 5381;
@@ -507,11 +509,11 @@ int main(int argc, char **argv)
     else if (argc > 2)
     {
         puts("Usage: TermicAgent "
-             "--agent|--build|--run|--probe|--status|--diff|--init|--commit|--shell|--rexx|--python|--instructions|--branches|--branch|--checkout|--host-git [--project "
+             "--agent|--message|--build|--run|--probe|--status|--diff|--init|--commit|--shell|--rexx|--python|--instructions|--branches|--branch|--checkout|--host-git [--project "
              "drawer]");
         return 20;
     }
-    if (strcmp(action, "--agent") && strcmp(action, "--build") && strcmp(action, "--run") &&
+    if (strcmp(action, "--agent") && strcmp(action,"--message") && strcmp(action, "--build") && strcmp(action, "--run") &&
         strcmp(action, "--probe") && strcmp(action, "--status") && strcmp(action, "--diff") &&
         strcmp(action, "--init") && strcmp(action, "--commit") && strcmp(action, "--shell") &&
         strcmp(action, "--rexx") && strcmp(action, "--python") && strcmp(action,"--instructions") && strcmp(action,"--host-git") &&
@@ -554,7 +556,23 @@ int main(int argc, char **argv)
     Forbid();
     {struct MsgPort *ui=FindPort((STRPTR)"TermicWorkspaceUI");if(ui)Signal(ui->mp_SigTask,SIGBREAKF_CTRL_D);}
     Permit();
-    if (!strcmp(action,"--instructions")) result=install_guidance();
+    if(!strcmp(action,"--message")) {
+        struct AgentProfiles *registry=calloc(1,sizeof(*registry));int selected,previous;
+        pending=calloc(1,sizeof(*pending));
+        if(pending && message_job_read("",pending) && !strcmp(pending->path,path) && pending->state==MESSAGE_SENDING) {
+            message_id=pending->id;
+            if(message_result_read("",message_id,&previous)) {
+                puts("This message already has a receipt. It will not be sent again.");message_id=0;
+            } else if(registry && profiles_load(registry) && (selected=profile_find(registry,pending->profile))>=0 &&
+               message_profile_matches(pending,registry->items+selected)) {
+                profile_select_override(pending->profile);set_task_prompt(pending->text);
+                printf("Sending queued message %lu to %s.\n",message_id,pending->profile);
+                result=run_profile();
+            } else puts("Queued message profile changed or disappeared. Inspect it before queueing again.");
+        } else puts("Queued message is invalid or belongs to another workspace.");
+        free(registry);
+    }
+    else if (!strcmp(action,"--instructions")) result=install_guidance();
     else if (!strcmp(action, "--probe"))
     {
         char *reply = NULL;
@@ -679,6 +697,8 @@ int main(int argc, char **argv)
         free(msg);
     }
     if (cancel_requested()) result = 20;
+    if(message_id && !message_result_write("",message_id,result)) {puts("Cannot save message receipt.");result=20;}
+    set_task_prompt(NULL);profile_select_override(NULL);free(pending);
     result = finish_job(&port,result);
     Forbid();
     {struct MsgPort *ui=FindPort((STRPTR)"TermicWorkspaceUI");if(ui)Signal(ui->mp_SigTask,SIGBREAKF_CTRL_D);}

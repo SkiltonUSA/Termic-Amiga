@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import socket
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,15 @@ import urllib.request
 if len(sys.argv) > 1 and sys.argv[1] == '--server':
     from mcp.server.fastmcp import FastMCP
     mcp = FastMCP('Amiga-MCP', host='127.0.0.1', port=int(sys.argv[2]))
+    enabled = False
+    @mcp.tool()
+    def amiga_bridge_status() -> str:
+        return json.dumps({'enabled':enabled,'active':None,'queued':0,'reservation':None})
+    @mcp.tool()
+    def amiga_bridge_enable(confirmed_idle: bool) -> str:
+        global enabled
+        if not confirmed_idle:raise ValueError('Confirm inspection')
+        enabled=True;return '{}'
     @mcp.tool()
     def amiga_list_dir(path: str) -> str:
         if (Path(sys.argv[3]) / 'test-bridge-down').exists():
@@ -38,8 +48,12 @@ else:
             (state/'proxy.json').write_text(json.dumps({'bridge':url, 'autostart':False}))
             subprocess.run([binary, '--ui-test', temp], check=True, timeout=50)
             evidence = json.loads((state/'ui-passed.json').read_text())
-            assert all(evidence[k] for k in ('start','stop','restart','close','startup_retry','disconnect_retry'))
-            print('Packaged reconnect, Start, Stop, restart and window-close passed.')
+            assert all(evidence[k] for k in ('start','stop','restart','close','startup_retry','disconnect_retry','recovery'))
+            if len(sys.argv)>2:
+                dest=Path(sys.argv[2]);dest.mkdir(parents=True,exist_ok=True)
+                shutil.copy2(state/'recovery.png',dest/'proxy-recovery.png')
+                shutil.copy2(state/'ui-passed.json',dest/'proxy-ui-passed.json')
+            print('Packaged recovery, reconnect, Start, Stop, restart and window-close passed.')
         finally:
             server.terminate()
             try: server.wait(timeout=5)

@@ -1540,3 +1540,26 @@ observed round trip of 0.494 seconds. This measures that run, not a latency
 guarantee. Offline Tiny guide lookup, project-file reading and model inference
 all returned zero. The updated native Guide opened and closed normally, and
 no worker or gateway reservation remained afterwards.
+
+
+## Follow-up queue and recovery development build
+
+The 0.2.4 candidate passed 165 portable tests on macOS, including queue
+persistence/limits/receipt checks and simulated foreign, busy, paused and
+unreachable gateway recovery. The packaged 0.2.1 Proxy passed its desktop
+start/stop/reconnect and recovery-dialog checks against a synthetic gateway.
+
+The physical Amiga MUI suite queued a message while a command was running,
+sent messages in order, paused on failure, blocked Resume until the failed
+entry was removed, and continued the remaining message explicitly. It also
+refused a duplicate delivery with an existing receipt and reconciled a receipt
+after GUI restart while keeping pending work paused. Task instructions and
+profile selection were preserved. Native recovery displayed task state on a
+black background at 340x280. Tests restored the production workspace and
+preferences. This is automated acceptance, not a human usability sign-off.
+
+Written suite: `scripts/amiga/accept_agents.py --messages-only` with the same
+binary/probe/runtime arguments as the other isolated UI suites. Evidence is
+kept outside install/release directories. The physical fresh AmiPkg run is a
+separate opt-in `scripts/amiga/accept_amipkg.py` check; its result must be
+recorded separately before claiming that installation path is verified.

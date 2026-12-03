@@ -55,7 +55,7 @@ async def main(args):
                 finally:
                     await call('amiga_input_key',{'rawkey':rawkey,'direction':'up'})
                     await call('amiga_input_key',{'rawkey':'67','direction':'up'})
-                title={'15':'Termic: Kanban board','26':'Termic: Task queue',
+                title={'14':'Termic: Follow-up messages','22':'Termic: Recovery','15':'Termic: Kanban board','26':'Termic: Task queue',
                        '16':'Termic: Review agent changes','28':'Termic: Scratchpads',
                        '24':'Termic: Git branches and worktrees'}.get(rawkey)
                 if title:
@@ -97,7 +97,7 @@ async def main(args):
                 raise AssertionError('Main window did not open')
             async def stop_candidate():
                 # Exercise normal MUI cleanup rather than an external break signal.
-                for title in ['Termic: Find in workspace','Termic: Review agent changes','Termic: Scratchpads','Termic: Git branches and worktrees','Termic: Kanban board','Termic: Task queue','Termic: Commands','Termic: Keyboard shortcuts','Termic: Prompts','Termic: Agents, CLI and Scripts','Termic: Agent access']:
+                for title in ['Termic: Follow-up messages','Termic: Recovery','Termic: Find in workspace','Termic: Review agent changes','Termic: Scratchpads','Termic: Git branches and worktrees','Termic: Kanban board','Termic: Task queue','Termic: Commands','Termic: Keyboard shortcuts','Termic: Prompts','Termic: Agents, CLI and Scripts','Termic: Agent access']:
                     p=await state(title)
                     if p['address']:
                         await state(title,front=True)
@@ -135,7 +135,7 @@ async def main(args):
                 if args.install_kit:
                     import accept_install
                     await accept_install.stage(ROOT,out,fixture,args.install_kit,shell,push,call)
-                if not (args.kanban_only or args.features_only or args.editor_workflow_only or args.search_review_only):
+                if not (args.kanban_only or args.features_only or args.editor_workflow_only or args.search_review_only or args.messages_only):
                     await accept_workflow.stage(ROOT,out,fixture,shell,push,call)
                 if args.kanban_only or args.features_only:
                     import accept_kanban
@@ -153,6 +153,9 @@ async def main(args):
                 if args.search_review_only:
                     import accept_search_review
                     await accept_search_review.stage(ROOT,out,fixture,shell,push,call)
+                if args.messages_only:
+                    import accept_messages
+                    await accept_messages.stage(ROOT,out,fixture,shell,push,call)
                 launched=True
                 await shell('Protect '+fixture+'/TermicProfilesTest +e\nProtect '+fixture+'/TermicAgent +e\nProtect '+fixture+'/TermicMCP +e\nRun >NIL: <NIL: '+fixture+'/TermicProfilesTest')
                 p=await wait_main()
@@ -172,6 +175,9 @@ async def main(args):
                     if args.monitor_task:
                         import accept_monitor_task
                         await accept_monitor_task.exercise(ROOT,out,fixture,shell,push,call,state,click,capture,menu,args)
+                    return
+                if args.messages_only:
+                    await accept_messages.exercise(ROOT,out,fixture,shell,push,call,state,click,capture,menu)
                     return
                 if args.search_review_only:
                     await accept_search_review.exercise(ROOT,out,fixture,shell,push,call,state,click,capture,menu)
@@ -347,6 +353,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ['gui','worker','mcp','probe','micropython']:p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--output',type=Path,default=ROOT/'.context/agents-acceptance')
+    p.add_argument('--messages-only',action='store_true',help='Exercise follow-up queue and recovery controls')
     p.add_argument('--search-review-only',action='store_true',help='Exercise incremental search and individual change review with comments')
     p.add_argument('--editor-workflow-only',action='store_true',help='Exercise native MUI editing, save/build/run, failure recovery and compact shortcuts')
     p.add_argument('--host-agent', action='append', choices=['claude','cursor'], default=[], help='Run an authenticated host agent read/write/build and resume test')

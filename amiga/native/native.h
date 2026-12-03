@@ -13,6 +13,9 @@
 #define TERMIC_ENV "ENV:Termic/"
 #endif
 char *read_text(const char *path, size_t limit);
+/* Worker-local follow-up override; never rewrites task.txt. */
+void set_task_prompt(const char *text);
+char *read_task_prompt(void);
 /* Session preferences override the installation defaults. */
 char *read_preference(const char *name, size_t limit);
 int replace_source(const char *text);

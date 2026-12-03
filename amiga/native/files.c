@@ -20,6 +20,17 @@ char *read_text(const char *path, size_t limit)
     return text;
 }
 
+static const char *task_prompt_override;
+void set_task_prompt(const char *text) {task_prompt_override=text;}
+char *read_task_prompt(void)
+{
+    char *copy;
+    if(!task_prompt_override)return read_text(TERMIC_PROJECT "task.txt",8192);
+    copy=malloc(strlen(task_prompt_override)+1);
+    if(copy)strcpy(copy,task_prompt_override);
+    return copy;
+}
+
 char *read_preference(const char *name, size_t limit)
 {
     char path[512], *text;

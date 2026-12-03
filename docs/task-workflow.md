@@ -73,8 +73,10 @@ Snapshots survive restarts in each task's hidden `.review.json` and
 `.review-XX.before/after` files. They cover writes made through the agent's
 `write_file` and `write_source` tools. Program/ARexx side effects, external
 editors and the standalone MCP file interface are not captured by this journal;
-use Git diff for those changes. Accept/Revert applies to the whole file,
-not individual hunks. Large changed regions use replacement alignment to bound
+use Git diff for those changes. Select an individual change for Accept change
+or Revert change; whole-file actions remain available. Add to task appends a
+review comment without sending it. See [partial review](search-review-recovery.md)
+for limits and conflict recovery. Large changed regions use replacement alignment to bound
 68k processing and memory; no lines are discarded. Missing final newlines are
 marked explicitly. Resolving edits does not automatically mark a task Done.
 
@@ -144,3 +146,9 @@ starting another entry. A successful build also requires BuildProject's
 fresh completion marker after Program.new promotion. Successful nested build
 scripts must reach EOF; `Quit 0` can unwind the outer AmigaDOS script early.
 Update TermicAgent and BuildProject together.
+
+## Follow-ups and recovery
+
+[Follow-up messages](follow-up-messages.md) can wait for a busy task without
+replacing its instructions. Right Amiga T opens that queue; Right Amiga D
+opens worker and lock diagnostics for the current task.

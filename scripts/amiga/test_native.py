@@ -11,6 +11,16 @@ SOURCE = ROOT / "amiga/native"
 
 
 class NativeProtocolTests(unittest.TestCase):
+    def test_messages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary=Path(directory)/'messages'
+            subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations',
+                '-fsanitize=address,undefined','-I',str(SOURCE),
+                '-DTERMIC_CONFIG="Config/"','-DTERMIC_ENV="Env/"',
+                *[str(SOURCE/f) for f in ['messages.c','profiles.c','files.c','workspace.c','vendor/cJSON.c','tests/test_messages.c']],
+                '-o',str(binary)],check=True)
+            subprocess.run([str(binary)],cwd=directory,check=True)
+
     def test_project_search(self):
         with tempfile.TemporaryDirectory() as directory:
             binary=Path(directory)/'search'

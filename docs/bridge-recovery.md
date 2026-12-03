@@ -7,6 +7,9 @@ All three `accept_about.py`, `accept_colours.py` and `accept_mui.py` accept
 60 seconds, control requests after at most 45 seconds, and cleanup after
 15 seconds. Screenshot conversion has a separate 30-second deadline.
 
+The development AI Proxy adds an explicit [Recovery dialog](follow-up-messages.md)
+for its own saved reservation. It does not adopt acceptance-run tokens.
+
 ## Reservation recovery
 
 Each run has its own private token file. Output contains

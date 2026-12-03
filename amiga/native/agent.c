@@ -204,7 +204,7 @@ int run_agent(void)
     key = profile_key(profile);
     if(*profile->model) { model=malloc(strlen(profile->model)+1); if(model) strcpy(model,profile->model); }
     else model = read_preference("model", 128);
-    task = read_text(TERMIC_PROJECT "task.txt", 8192);
+    task = read_task_prompt();
     if (key)
         trim(key);
     if (model)

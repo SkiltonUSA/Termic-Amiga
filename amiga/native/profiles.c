@@ -299,8 +299,15 @@ char *profile_key(const struct AgentProfile *p)
     }
     return s;
 }
+static char selected_override[32];
+void profile_select_override(const char *id)
+{
+    *selected_override=0;
+    if(id && strlen(id)<sizeof(selected_override))strcpy(selected_override,id);
+}
 int profile_selected(struct AgentProfiles *p)
 {
+    if(*selected_override)return profile_find(p,selected_override);
     char *id = read_text(TERMIC_PROJECT "agent-profile", 31);
     int i;
     if (!id)

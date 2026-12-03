@@ -14,6 +14,13 @@ The Amiga screenshots show the 0.2.0 development build with the contrast and
 Guide improvements retained in this release. The search and review images below
 show the new 0.2.3 feature candidate on the same Amiga.
 
+## Current development additions
+
+[Queued follow-up messages and recovery](docs/follow-up-messages.md) add a
+composer for busy tasks, explicit failure recovery, native worker diagnostics
+and a bridge recovery dialog in the Mac/Windows Proxy. These are development
+changes; the published downloads below remain 0.2.3 Beta.
+
 ## Downloads
 
 | Download | Where it runs | Purpose |
@@ -129,7 +136,7 @@ development Amiga and are included in the 0.2.2 Beta archive. The exact fresh-in
 - Integrated Process Monitor with native column dividers, CPU/memory sorting and pause/resume.
 - Optional ZZ9000 information button, hidden by default; no ARM compute offload is enabled.
 - Kanban drag-and-drop and a persistent queue with up to four independent workers; host relay requests stay serial.
-- Coloured unified change review with whole-file accept/revert, plus task scratchpad notes.
+- Coloured change review with individual-change and whole-file accept/revert, review comments and task scratchpad notes.
 - Broadcast instructions to selected agent profiles using independent task copies.
 - Clickable compiler diagnostics; host Git worktrees and GitHub PR controls.
 - Agent tools for C/header, Python, ARexx and text files, native builds, ARexx/MicroPython/program execution and live hardware queries.

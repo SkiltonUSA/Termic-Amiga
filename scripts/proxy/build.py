@@ -24,8 +24,8 @@ if sys.platform == 'darwin':
     bundle = root / 'dist/proxy/Termic AI Proxy.app'
     info = bundle / 'Contents/Info.plist'
     data = plistlib.loads(info.read_bytes())
-    data['CFBundleShortVersionString'] = '0.2.0'
-    data['CFBundleVersion'] = '0.2.0'
+    data['CFBundleShortVersionString'] = '0.2.1'
+    data['CFBundleVersion'] = '0.2.1'
     info.write_bytes(plistlib.dumps(data))
     subprocess.run(['codesign', '--force', '--deep', '--sign', '-', str(bundle)], check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict', str(bundle)], check=True)

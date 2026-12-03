@@ -20,7 +20,9 @@ The C implementation follows the desktop store's delta model: customs,
 overrides, deletedBuiltins, disabled and order. Unedited defaults follow the
 shipped version; edited bodies remain yours. Limits are 48 prompts, 95-byte
 titles and 8192-byte bodies. Desktop labels, destination routing to parallel
-agent tabs and queued sends are not implemented.
+agent tabs are not implemented. [Follow-up messages](follow-up-messages.md)
+have a separate composer and queue, opened with Right Amiga T. Right Amiga D
+opens Recovery for the selected workspace.
 
 The shipped bodies come from `src/store/prompts.ts`, `src/lib/builtinPrompts.ts`
 and `src/lib/review.ts`. `amiga/native/Prompts/provenance.json` records the

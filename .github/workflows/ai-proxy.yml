@@ -7,6 +7,8 @@ on:
       - 'scripts/amiga/*relay*'
       - 'scripts/amiga/*git_service*'
       - 'scripts/amiga/test_bridge_mailbox.py'
+      - 'scripts/amiga/*recovery*'
+      - 'scripts/amiga/bridge_client.py'
       - '.github/workflows/ai-proxy.yml'
       - 'scripts/amiga/release_docs.py'
       - 'README.md'
