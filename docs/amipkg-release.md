@@ -52,15 +52,15 @@ The current source also requires the offline Tiny drawer built using
 ```sh
 python3 scripts/amiga/package_native.py \
   --downloads downloads --binaries binaries --tiny /path/to/Tiny \
-  --output Termic-Amiga-0.2.4-beta.lha --lha /path/to/lha
+  --output Termic-Amiga-0.2.5-beta.lha --lha /path/to/lha
 
 python3 scripts/amiga/package_amipkg.py \
-  --archive Termic-Amiga-0.2.4-beta.lha \
-  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-Amiga-0.2.4-beta.lha \
-  --version 0.2.4-beta --output termic-amiga.json
+  --archive Termic-Amiga-0.2.5-beta.lha \
+  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/Termic-Amiga-0.2.5-beta.lha \
+  --version 0.2.5-beta --output termic-amiga.json
 ```
 
-These commands describe the 0.2.4 Beta release. For subsequent builds, select
+These commands describe the 0.2.5 Beta release. For subsequent builds, select
 a new version and its actual archive URL; never reuse a published URL for
 changed bytes.
 The URL must identify the exact bytes uploaded. Use a new output filename for
@@ -72,7 +72,7 @@ Clone the upstream authoring catalog and client separately, then validate:
 
 ```sh
 python3 scripts/amiga/validate_amipkg.py \
-  --archive Termic-Amiga-0.2.4-beta.lha --entry termic-amiga.json \
+  --archive Termic-Amiga-0.2.5-beta.lha --entry termic-amiga.json \
   --catalog /path/to/amiga-pkg --client /path/to/amipkg --lha /path/to/lha
 ```
 
@@ -117,9 +117,9 @@ The installed binary matched the release and production CRC32. After a reboot,
 a diagnostic build opened its Guide and closed normally; the unchanged release
 binary then passed startup, Guide interaction and normal window-close checks
 with fresh workspace selection and isolated ENV settings. The revised test
-waits for an interactive Guide before closing through MUI. The crash's cause
-has not been established, so this is not a claim that an application defect
-was fixed. Preserve this caveat when reporting acceptance.
+waits for an interactive Guide before closing through MUI. This remains the
+historical 0.2.4 installation result. Later controlled tests isolated unsafe
+early Ctrl-C requests; see the 0.2.5 shutdown regression below.
 
 The temporary installation was removed after these checks, production was
 restored, and the reservation released. Evidence is host-local under
@@ -131,8 +131,29 @@ The official client archive was pinned to SHA-256
 `a73057e14a9d9bc8b2b87c4fff380111bb34d838d61b1efc76b354719413334a`
 (`amipkg-client.lha`, 357725 bytes). An earlier locally compiled client lost
 the target during library inventory before installation; that binary was not
-reused. Neither interruption has been attributed to a specific root cause.
+reused. That earlier client interruption has not been attributed to a specific
+root cause.
 
 Published archive bytes and their checksums remain unchanged. Release notes
 record validation completed after publication; bundled documentation reflects
 the validation status at build time.
+
+
+### 0.2.5 shutdown regression
+
+The 0.2.5 Beta GUI passed fifteen native startup/shutdown cycles, including
+requests arriving before MUI finishes opening, repeated requests, and saving
+unsaved editor text. The helper uses a dedicated close signal handled by the
+GUI event loop. Rebuild older `CloseTermic` helpers with this release; they
+previously sent Ctrl-C. See [the complete regression record](verification.md#025-cooperative-shutdown-regression)
+and [the control protocol](gui-shutdown.md).
+
+This acceptance uses a fresh isolated Program/Projects fixture. It does not
+claim another complete official native AmiPkg installation of the 0.2.5 archive;
+the full native installer run above tested 0.2.4. The new archive and recipe
+receive upstream host validation and file-plan/dependency checks separately.
+
+The physical 0.2.5 upgrade verified all 15 updated files, retained backups at
+`SD032G:Termic-Amiga/Program/Backup/beta-025-1796337707`, passed launcher/icon and MUI dependency checks, and opened the
+0.2.5 window. All nine checked configuration files remained byte-identical.
+The clean six-entry application root and external project locations were retained.

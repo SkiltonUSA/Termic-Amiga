@@ -1,6 +1,6 @@
 # Termic Amiga
 
-**Native MUI development workspace for AmigaOS. Version 0.2.4 Beta.**
+**Native MUI development workspace for AmigaOS. Version 0.2.5 Beta.**
 
 Termic runs on the Amiga using MUI 5 and native 68k tools. It includes an
 editable code workspace, CLI console, offline Tiny assistant and Processors
@@ -18,15 +18,15 @@ show the new 0.2.3 feature candidate on the same Amiga.
 
 | Download | Where it runs | Purpose |
 | --- | --- | --- |
-| [Termic Amiga 0.2.4 Beta LHA](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-Amiga-0.2.4-beta.lha) | AmigaOS 3.2, 68020+ | Application, source, offline Tiny, MicroPython and SDK kit. |
-| [AmiPkg entry](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/termic-amiga.json) | Amiga | Pinned fresh-install recipe and dependency requirements. |
-| [Termic AI Proxy for Mac](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-AI-Proxy-macOS.zip) | Apple Silicon macOS | Standalone 0.2.1 Beta app for Codex, Claude and Cursor. |
-| [Termic AI Proxy for Windows](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-AI-Proxy-Windows.zip) | Windows 11 x64 | Portable 0.2.1 Beta app with Python/Qt included. Extract the complete folder and open Termic AI Proxy.exe. |
-| [Amiga-MCP multi-client bridge](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Amiga-MCP-MultiClient-macOS-arm64.zip) | Apple Silicon macOS | Shared gateway with up to 64 MCP sessions and a 32-request queue. |
-| [Optional standalone Process Monitor](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/Termic-Process-Monitor-0.2.4-beta.lha) | Amiga | Process tools outside the integrated Termic window. |
-| [Offline README](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/README.txt) | All platforms | Plain-text edition of this README. |
-| [About and licences](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/ABOUT-LICENSE.txt) | All platforms | Credits, component notices and complete Termic licence. |
-| [SHA-256 checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.4-beta/SHA256SUMS) | Host | Verify every download. |
+| [Termic Amiga 0.2.5 Beta LHA](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/Termic-Amiga-0.2.5-beta.lha) | AmigaOS 3.2, 68020+ | Application, source, offline Tiny, MicroPython and SDK kit. |
+| [AmiPkg entry](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/termic-amiga.json) | Amiga | Pinned fresh-install recipe and dependency requirements. |
+| [Termic AI Proxy for Mac](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/Termic-AI-Proxy-macOS.zip) | Apple Silicon macOS | Standalone 0.2.1 Beta app for Codex, Claude and Cursor. |
+| [Termic AI Proxy for Windows](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/Termic-AI-Proxy-Windows.zip) | Windows 11 x64 | Portable 0.2.1 Beta app with Python/Qt included. Extract the complete folder and open Termic AI Proxy.exe. |
+| [Amiga-MCP multi-client bridge](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/Amiga-MCP-MultiClient-macOS-arm64.zip) | Apple Silicon macOS | Shared gateway with up to 64 MCP sessions and a 32-request queue. |
+| [Optional standalone Process Monitor](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/Termic-Process-Monitor-0.2.5-beta.lha) | Amiga | Process tools outside the integrated Termic window. |
+| [Offline README](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/README.txt) | All platforms | Plain-text edition of this README. |
+| [About and licences](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/ABOUT-LICENSE.txt) | All platforms | Credits, component notices and complete Termic licence. |
+| [SHA-256 checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/SHA256SUMS) | Host | Verify every download. |
 
 The Mac and Windows Proxy packages include their Python runtimes. The Amiga-MCP gateway is the
 multi-client upstream build, version 0.1.0 Alpha, packaged separately from
@@ -39,15 +39,23 @@ and declares TextEditor.mcc 15.56 and AmiSSL 5.27 dependencies. For existing
 installations, use the [upgrade instructions](docs/amipkg-release.md) to preserve
 projects, preferences, task memory and credentials.
 
-[0.2.4 Beta release notes](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.4-beta)
-record verification and installation limits. The 0.2.4 upgrade is installed and
-verified on the A4000TX; see [physical installation status](docs/amipkg-release.md#physical-installation-status).
+[0.2.5 Beta release notes](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.5-beta)
+record verification and installation limits. See [physical installation status](docs/amipkg-release.md#physical-installation-status)
+for the tested upgrade and fresh-install recipe.
 Older release downloads are
 retained as maintainer-only drafts; historical source tags remain public.
 PNG screenshots are not release assets or installed files. See the
 [release policy](docs/releases.md).
 
-## Included in 0.2.4 Beta
+## Included in 0.2.5 Beta
+
+- Cooperative external close requests wait until MUI startup finishes.
+- Shutdown saves editor changes and keeps the workspace reserved until cleanup finishes.
+- VBCC file I/O no longer bypasses GUI cleanup when Ctrl-C is pending.
+- Written native regression covers early close, repeated requests, normal window
+  closing and saving unsaved source. See [shutdown testing](docs/gui-shutdown.md).
+
+## Retained from 0.2.4 Beta
 
 - **Follow-up messages** (Right Amiga T): compose while a task is busy,
   preserve its instructions, and deliver messages in order.
@@ -63,9 +71,9 @@ PNG screenshots are not release assets or installed files. See the
 
 See [follow-up messages and recovery](docs/follow-up-messages.md) for limits
 and operation. Automated physical-Amiga feature tests and both host-platform
-CI builds passed. The fresh native AmiPkg install remains unverified: the
-Amiga connection dropped during the package client's library inventory,
-before installation started. See the [installation status](docs/amipkg-release.md#physical-installation-status).
+CI builds passed. The official AmiPkg client completed a fresh 0.2.4 installation
+and dependency checks, with the early-shutdown failure recorded in the
+[installation status](docs/amipkg-release.md#physical-installation-status).
 
 ## Retained from 0.2.3 Beta
 

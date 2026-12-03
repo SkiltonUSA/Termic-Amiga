@@ -32,6 +32,8 @@
 #include <string.h>
 #include <workbench/workbench.h>
 #include "install_layout.h"
+#include "gui_break.h"
+#include "gui_control.h"
 
 struct Library *MUIMasterBase, *IconBase, *DiskfontBase, *AslBase;
 struct GfxBase *GfxBase;
@@ -2168,10 +2170,10 @@ int main(int argc, char **argv)
         termic_monitor_poll();
         if (signals)
         {
-            received = Wait(signals | termic_monitor_signals() | SIGBREAKF_CTRL_C | SIGBREAKF_CTRL_D | (1UL << timer_port->mp_SigBit));
+            received = Wait(signals | termic_monitor_signals() | SIGBREAKF_CTRL_C | SIGBREAKF_CTRL_D | TERMIC_GUI_CLOSE_SIGNAL | (1UL << timer_port->mp_SigBit));
             termic_monitor_poll();
             if (received & SIGBREAKF_CTRL_D) {refresh_mcp_tasks();flow_changed();flow_tick();}
-            if (received & SIGBREAKF_CTRL_C)
+            if (received & (SIGBREAKF_CTRL_C | TERMIC_GUI_CLOSE_SIGNAL))
             {
                 if (save_current() && pad_save())
                     done = 1;
@@ -2190,7 +2192,6 @@ int main(int argc, char **argv)
     result = 0;
 cleanup:
     project_search_close(&search_state);
-    if(control_registered)RemPort(&control_port);
     if (timer_pending)
     {
         AbortIO((struct IORequest *)timer_io);
@@ -2228,5 +2229,12 @@ cleanup:
         CloseLibrary(MUIMasterBase);
     if (IntuitionBase)
         CloseLibrary((struct Library *)IntuitionBase);
+    /* Keep the singleton until MUI, timers and libraries are finished. A
+     * deployment waiter must not replace/relaunch us during that cleanup.
+     * Consume late close/refresh requests before returning to the Shell. */
+    Forbid();
+    if(control_registered)RemPort(&control_port);
+    SetSignal(0,SIGBREAKF_CTRL_C|SIGBREAKF_CTRL_D|TERMIC_GUI_CLOSE_SIGNAL);
+    Permit();
     return result;
 }

@@ -1,6 +1,6 @@
 # Release policy
 
-Termic Amiga releases use versioned Git tags (`v0.2.4-beta`), matching native
+Termic Amiga releases use versioned Git tags (`v0.2.5-beta`), matching native
 version strings, clear release notes, separate platform downloads and SHA-256
 checksums. Beta releases are marked as GitHub prereleases. This is the project's
 packaging policy; the no-PNG rule is a user requirement, not a general GitHub rule.
@@ -71,7 +71,7 @@ Before upload:
 ```sh
 python3 -m unittest discover -s scripts/amiga -p 'test_*.py'
 python3 scripts/amiga/release_policy.py --repository . \
-  --directory /path/to/assets --version 0.2.4-beta --lha /path/to/lha
+  --directory /path/to/assets --version 0.2.5-beta --lha /path/to/lha
 ```
 
 Also run upstream AmiPkg validation, the packaged Proxy smoke/mailbox/desktop

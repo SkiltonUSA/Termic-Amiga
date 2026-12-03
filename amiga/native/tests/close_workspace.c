@@ -4,12 +4,13 @@
 #include <proto/exec.h>
 #include <dos/dos.h>
 #include <exec/ports.h>
+#include "../gui_control.h"
 int main(void)
 {
     struct MsgPort *port;
     Forbid();
     port=FindPort((STRPTR)"TermicWorkspaceUI");
-    if(port)Signal(port->mp_SigTask,SIGBREAKF_CTRL_C);
+    if(port)Signal(port->mp_SigTask,TERMIC_GUI_CLOSE_SIGNAL);
     Permit();
     return 0;
 }

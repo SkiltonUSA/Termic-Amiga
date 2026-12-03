@@ -1602,8 +1602,9 @@ production and the release. After a reboot, the production Guide worked; a
 diagnostic build then opened its Guide and closed, and the unchanged release
 executable passed with fresh workspace selection and isolated ENV settings.
 The revised harness verifies an interactive Guide before closing through MUI.
-The original crash remains unexplained; this is qualified acceptance, not a
-proven application crash fix or an uninterrupted end-to-end run.
+At that point the original crash remained unexplained; this was qualified
+acceptance, not an uninterrupted end-to-end run. The later controlled shutdown
+investigation is recorded below.
 
 The completed installer was resumed from its receipt, never rerun. Its Latin-1
 log and an empty cleanup log exposed host test-harness readback assumptions;
@@ -1621,3 +1622,63 @@ The native MUI Guide opened and closed, no worker remained and the test released
 its gateway reservation. These are measurements from this run, not latency
 guarantees. Evidence: `.context/installed-024/passed.json` and `guide.png`, outside
 release staging.
+
+
+## 0.2.5 cooperative shutdown regression
+
+On 3 December 2026, native VBCC controls reproduced exit code 20 when Ctrl-C
+was pending during a file read or write. The GUI's `_chkabort()` override
+completed both operations, preserved Ctrl-C and an unrelated allocated signal,
+and returned zero. The write check verified persisted bytes rather than relying
+on the runtime's unbuffered `fputc()` return convention.
+
+That override alone did not fix early external closing. A diagnostic trace
+completed normal startup and all cleanup stages, but an external Ctrl-C sent
+as soon as the window appeared raised `80000006` inside MUI window opening,
+before the GUI event loop. An even earlier request also failed. The earlier
+0.2.4 fresh-install test had reported `80000004`. These tests establish the
+unsafe timing; they do not identify an internal MUI instruction defect.
+
+External close helpers now use the dedicated Ctrl-F signal, which the GUI
+handles after startup through its normal save-and-quit path. The singleton
+port remains registered until MUI, timers and libraries have been cleaned up;
+late close and refresh signals are cleared before returning to the Shell.
+Ctrl-C handling in the normal event loop remains available.
+
+The uninstrumented fix passed twelve native cycles before the version bump.
+The exact 0.2.5 Beta executable then passed fifteen cycles: three each of
+normal window close, close at port registration, close at window creation,
+repeated close requests, and saving directly typed unsaved source while
+repeated close requests arrive. Every GUI and timing helper returned zero,
+no software failure appeared, and both the window and public port disappeared.
+Production's assignment, ENV settings and app were restored after both suites.
+All 165 portable tests passed. This is automated acceptance, not a human
+usability sign-off.
+
+Maintained suite: `scripts/amiga/accept_shutdown.py`; compiler/test procedure:
+[GUI shutdown](gui-shutdown.md). Host-local evidence is under
+`.context/startup-investigation/cooperative/` and
+`.context/startup-investigation/beta-025/`, including binary SHA-256 identities,
+completion journals and exact saved-source checks. Diagnostic failure captures
+remain local and are excluded from release staging and archives.
+
+The installed upgrade then checksum-verified 15 updated files and their
+rollback copies at `SD032G:Termic-Amiga/Program/Backup/beta-025-1796337707`. GUI/worker versions, MUI dependencies,
+launcher target, 64x56 Workbench icon and the clean six-entry root passed.
+All nine checked configuration files were unchanged.
+
+The installed 0.2.5 smoke passed offline Tiny guide search, project reading and
+inference, plus native Guide opening/closing. The 64 MiB project image retained
+CRC32 `4f3b0370`; 133 gateway pings completed during its background checksum,
+with a maximum observed round trip of 0.624 seconds. Evidence is under
+`.context/installed-025/`, outside release staging.
+
+The new LHA and AmiPkg recipe passed upstream validation and the actual
+client parser/resolver/planner checks with ASan/UBSan, including missing
+dependencies, CPU minimum, fresh host file-copy plan, blank credentials and
+archive hash. No new full native AmiPkg install is claimed for 0.2.5.
+Mac proxy GUI/MCP-worker, mailbox and desktop recovery tests passed again.
+The packaged gateway passed five-session/24-call ownership and serial routing
+checks; all 13 upstream gateway tests passed. Windows executable payloads are
+unchanged from the previously successful Windows CI build; their byte identity
+was verified when refreshing bundled documents.
