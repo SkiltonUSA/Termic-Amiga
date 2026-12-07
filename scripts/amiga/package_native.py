@@ -36,6 +36,28 @@ SCRIPTS = [
 ]
 
 
+def add_package_defaults(program):
+    """Keep receipt-owned seeds separate from editable settings and projects."""
+    defaults = program / 'Defaults'
+    for name in ('Config', 'Prompts'):
+        shutil.copytree(program / name, defaults / name)
+    shutil.copytree(program / 'Template', defaults / 'Starter')
+    lines = ['; Package seeds are replaceable; your work is not.', 'FailAt 10']
+    for name in ('Config', 'Prompts'):
+        lines += [f'If NOT EXISTS Termic:{name}', f' MakeDir Termic:{name}', 'EndIf']
+        for source in sorted((defaults / name).iterdir()):
+            if not source.is_file():
+                raise ValueError('Default settings must be flat files: ' + str(source))
+            target = f'Termic:{name}/{source.name}'
+            lines += [f'If NOT EXISTS "{target}"',
+                      f' Copy "Termic:Defaults/{name}/{source.name}" "{target}"', 'EndIf']
+    lines += ['If NOT EXISTS Termic:/Projects', ' MakeDir Termic:/Projects', 'EndIf',
+              'If NOT EXISTS Termic:/Projects/Starter',
+              ' Copy Termic:Defaults/Starter Termic:/Projects/Starter ALL', 'EndIf',
+              'Echo "Termic defaults checked; existing settings and workspaces preserved."']
+    (program / 'InstallDefaults').write_text('\n'.join(lines) + '\n')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--downloads", type=Path, required=True)
@@ -139,6 +161,7 @@ def main():
             shutil.copyfile(args.downloads / name, program / "SDK" / name)
         shutil.copyfile(SOURCE / "sdk-lock.json", program / "SDK/sdk-lock.json")
         shutil.copyfile(ROOT / "LICENSE", program / "LICENSE")
+        add_package_defaults(program)
         # Amiga lha preserves executable attributes from POSIX permissions.
         for path in [*program.iterdir(), stage / "Termic Amiga"]:
             if path.is_file():

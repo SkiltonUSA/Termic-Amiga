@@ -25,7 +25,7 @@ AI agents and task tracking in one application.
 - **Native tools:** integrated processor monitoring, profile/prompt presets,
   native screen-bar menus, keyboard shortcuts and a MUI Guide.
 
-**0.2.6 Beta** includes these features. See [implementation and test status](docs/implementation-status.md)
+**0.2.7 Beta** includes these features. See [implementation and test status](docs/implementation-status.md)
 for validation and remaining checks. ZZ9000 ARM computation is deferred.
 
 ## Languages and AI models
@@ -52,7 +52,7 @@ manifests are also editable. For Rust acceptance details, see
 
 ## Downloads and setup
 
-[Published downloads and checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.6-beta)
+[Published downloads and checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.7-beta)
 include the Amiga LHA, AmiPkg recipe, separate Mac and Windows proxies, and the
 multi-client Amiga-MCP bridge.
 

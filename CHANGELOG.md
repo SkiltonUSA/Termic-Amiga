@@ -1,5 +1,24 @@
 # Termic Amiga changelog
 
+## [0.2.7-beta] - 2026-12-07
+
+Identify the updated Amiga build and include reviewed proxy reliability fixes.
+
+### Bug fixes
+
+- Keep file data containing literal error markers from falsely stranding gateway reservations.
+- Start proxy RPC deadlines after queued requests acquire the session lock.
+
+### Improvements
+
+- Separate AmiPkg application ownership from editable settings, prompts and workspaces.
+- Document safe one-time adoption and explicit custom installation paths.
+
+- Reduce ordinary gateway cleanup from five calls to three and reuse process-lock handling.
+- Include the tested 0.2.6 Beta Mac and Windows proxies as separate downloads.
+- Add Studio313, Dominic Skilton source headers and concise section comments.
+- Align native application, integrated Process Monitor and Guide version labels at 0.2.7 Beta.
+
 ## [0.2.6-beta] - 2026-12-07
 
 Expandable Workspaces, interactive CLI, Pi development tools and shared MUI menus.

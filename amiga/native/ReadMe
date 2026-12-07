@@ -1,4 +1,4 @@
-TERMIC AMIGA WORKSPACE 0.2.6 BETA
+TERMIC AMIGA WORKSPACE 0.2.7 BETA
 
 Native MUI development workspace for AmigaOS 3.x: projects and independent
 source-copy tasks, embedded source editing, offline Tiny and cloud agents,
@@ -64,6 +64,12 @@ to restore a smaller window or maximize it again. Unsaved editor text and
 task instructions survive both transitions; normal dragging and sizing work.
 InstallUI adds TextEditor only if absent; it never replaces your MUI core.
 SDK archives include their original licences. Startup files are not edited.
+From 0.2.7, AmiPkg owns application files and replaceable Defaults, not live
+Config, Prompts or Projects. The upgrade command is amipkg upgrade termic-amiga,
+after registering the installation and configuring its matching catalog entry.
+Receipts from older recipes require one-time safe adoption first; do not adopt
+the entire drawer. Close Termic, finish workers and back up before upgrading.
+See docs/amipkg-release.md on GitHub for the adoption and custom-path procedure.
 The AmiSSL 5.27 runtime archive is in SDK/amissl527.lha; extract it into a
 temporary drawer and run its original Install-AmiSSL installer if needed.
 

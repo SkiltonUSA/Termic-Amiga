@@ -1,7 +1,7 @@
 #ifndef TERMIC_VERSION_H
 #define TERMIC_VERSION_H
 /* Native Amiga version; independent of the desktop React/Tauri release. */
-#define TERMIC_VERSION "0.2.6 Beta"
+#define TERMIC_VERSION "0.2.7 Beta"
 #define TERMIC_VERSION_NUMBER "0.2"
 #define TERMIC_VERSION_DATE "07.12.2026"
 #define TERMIC_VERSION_TAG(name)                                                                   \

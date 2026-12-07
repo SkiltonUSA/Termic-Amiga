@@ -43,23 +43,35 @@ def main():
         subprocess.run([str(Path(shutil.which(args.lha)).resolve()), 'xq', str(args.archive.resolve())], cwd=extract, check=True, capture_output=True)
         files=work/'files.txt'
         files.write_text(''.join(str(path.relative_to(extract))+'\n' for path in sorted(extract.rglob('*')) if path.is_file()))
-        output=subprocess.check_output([str(binary), str(index), str(files)], text=True)
+        install_dir = entry['recipe']['ops'][1]['dest']
+        output=subprocess.check_output([str(binary), str(index), str(files), install_dir], text=True)
+        installed = work/'fresh/Termic-Amiga'
+        copied = []
         for line in output.splitlines():
             if not line.startswith('COPY\t'):continue
             _, src, dest=line.split('\t')
-            target=work/'fresh'/dest;target.parent.mkdir(parents=True,exist_ok=True)
+            relative = dest.removeprefix(install_dir + '/')
+            assert relative != dest
+            target=installed/relative;target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(extract/src,target)
             assert target.read_bytes()==(extract/src).read_bytes()
-        installed=work/'fresh/Programs/Termic-Amiga'
-        check_native_layout(installed)
+            copied.append((src, relative))
         program = installed/'Program'
+        assert not (program/'Config').exists() and not (program/'Prompts').exists()
+        assert not (installed/'Projects').exists()
+        # Model the initial defaults for host layout checks; executing the
+        # AmigaDOS InstallDefaults script is a separate native acceptance.
+        for name in ('Config', 'Prompts'):
+            shutil.copytree(program/'Defaults'/name, program/name)
+        shutil.copytree(program/'Defaults/Starter', installed/'Projects/Starter')
+        check_native_layout(installed)
         assert (program/'Config/api-key').read_bytes()==b''
         for name in ('TermicNative','TermicCLI','TermicAgent','TermicMCP','TermicCheck','TermicStorage'):
             assert (program/name).read_bytes()[:4]==b'\0\0\x03\xf3'
         assert (installed/'Termic Amiga').read_bytes()[:4] == b'\0\0\x03\xf3'
         assert (installed/'Termic Amiga.info').read_bytes()[:2] == b'\xe3\x10'
         assert not (installed/'TermicNative.info').exists()
-        assert (work/'fresh/Programs/Termic-Amiga.info').read_bytes() == (extract/'Termic-Amiga.info').read_bytes()
+        assert (extract/'Termic-Amiga.info').read_bytes()[:2] == b'\xe3\x10'
         tiny = program/'Tools/Tiny'
         assert (tiny/'tiny68k').read_bytes()[:4] == b'\0\0\3\xf3'
         lock = json.loads((ROOT/'amiga/native/tiny-lock.json').read_text())
@@ -67,8 +79,22 @@ def main():
         assert (tiny/'LICENSE').is_file() and (tiny/'DATA_LICENSES.md').is_file()
         assert (program/'Termic.guide').read_text().startswith('@DATABASE')
         assert not list(installed.rglob('queue.json')) and not list(installed.rglob('job.log'))
+        # Follow the upstream upgrade order: remove ALL receipted paths, then
+        # copy the replacement package. Modified user files must survive.
+        user_paths = ['Program/Config/api-key', 'Program/Prompts/defaults.json',
+                      'Projects/Starter/main.c', 'Projects/UserTask/notes.txt',
+                      'Program/Relay/session.json']
+        for relative in user_paths:
+            path = installed/relative; path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'Synthetic edited user content\n')
+        for _, relative in copied:
+            (installed/relative).unlink()
+        for src, relative in copied:
+            shutil.copy2(extract/src, installed/relative)
+        for relative in user_paths:
+            assert (installed/relative).read_bytes() == b'Synthetic edited user content\n'
         print(output.splitlines()[-1])
-        print('Fresh local install tree, binary headers, blank credentials and archive hash: PASS')
+        print('Fresh layout, binary headers, archive hash and upgrade ownership: PASS')
     print('AmigaDOS pre/post scripts and external dependencies still require target acceptance.')
 
 

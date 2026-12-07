@@ -20,7 +20,7 @@ int main(int argc,char **argv)
     aidx_index index;ares_result result={0},missing={0};const aidx_entry *root;
     char *json,*paths,*line,*next;const char *entries[512];int dirs[512]={0};size_t n=0,i,j;
     aj_node *doc;const aj_node *entry;arecipe recipe;arun_plan *plan;
-    assert(argc==3);json=read_all(argv[1]);assert(!aidx_parse(json,&index));
+    assert(argc==4);json=read_all(argv[1]);assert(!aidx_parse(json,&index));
     root=aidx_find(&index,"termic-amiga");assert(root && root->dep_count==2);
     ares_resolve(&index,"termic-amiga","68060",&result);
     assert(!result.missing_count && result.count==3 && result.ordered[2]==root);
@@ -48,11 +48,17 @@ int main(int argc,char **argv)
         if(!next)break;line=next;
     }
     plan=calloc(1,sizeof(*plan));assert(plan);
-    assert(!arun_plan_build(&recipe,entries,dirs,n,plan) && !plan->overflow && plan->count==n);
+    assert(!arun_plan_build(&recipe,entries,dirs,n,plan) && !plan->overflow);
+    /* Native recipe receipts have 256 slots. A silently truncated receipt
+     * would leave old application files behind on the next upgrade. */
+    assert(plan->count > 0 && plan->count <= 256 && plan->count < n);
     for(i=0;i<plan->count;i++) {
         assert(plan->ops[i].kind==ARUN_COPY);
-        assert(!strncmp(plan->ops[i].dest,"Programs/Termic-Amiga/",21) ||
-               !strcmp(plan->ops[i].dest,"Programs/Termic-Amiga.info"));
+        assert(!strncmp(plan->ops[i].dest,argv[3],strlen(argv[3])));
+        assert(plan->ops[i].dest[strlen(argv[3])]=='/');
+        assert(strncmp(plan->ops[i].src,"Termic-Amiga/Projects/",strlen("Termic-Amiga/Projects/")));
+        assert(strncmp(plan->ops[i].src,"Termic-Amiga/Program/Config/",strlen("Termic-Amiga/Program/Config/")));
+        assert(strncmp(plan->ops[i].src,"Termic-Amiga/Program/Prompts/",strlen("Termic-Amiga/Program/Prompts/")));
         printf("COPY\t%s\t%s\n",plan->ops[i].src,plan->ops[i].dest);
     }
     puts("AmiPkg parser, dependency order/minima, CPU floor, missing-dependency rejection and file plan: PASS");

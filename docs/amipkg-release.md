@@ -17,9 +17,11 @@ source, the launcher and documents stay at its top level, local projects live
 in `Projects`, and all supporting files live in `Program`. `Termic:` points to
 `SYS:Programs/Termic-Amiga/Program`. See [layout migration](installation-layout.md)
 when upgrading a flat installation. The published 0.2.2 kit predates this layout.
-The preflight
-refuses an existing drawer so that a reinstall cannot overwrite configuration
-or tasks. The post-install script assigns `Termic:`, extracts the pinned SDK
+From 0.2.7, the recipe copies application files only. Config, Prompts, Projects,
+relay state and other files created during use are excluded from package
+receipts. Replaceable seeds live under Program/Defaults; InstallDefaults copies
+only missing settings and creates Starter only when that workspace is absent.
+The post-install script assigns `Termic:`, extracts the pinned SDK
 archives, installs the bundled native Git/MicroPython tools and runs
 `TermicCheck`, then generates native Workbench icons using the launcher. Post-script failure is a warning in AmiPkg; read its output and
 run `Termic:TermicCheck` again before launching. No User-Startup line is added;
@@ -35,7 +37,52 @@ login or API access. `TermicCheck --gui` checks only CPU, OS, MUI and TextEditor
 For an existing installation, close Termic and finish workers, then follow the
 [layout migration procedure](installation-layout.md). Do not unpack over a live
 installation. Preserve configuration, projects, task drawers, prompts, ENV
-settings and keys. The fresh-install recipe refuses populated destinations.
+settings and keys. Read the one-time adoption procedure below before using
+`upgrade` on an installation registered by an older recipe.
+
+## Upgrades and existing installations
+
+AmiPkg supports `amipkg upgrade termic-amiga`. It requires both an installed
+package receipt and a catalog containing the replacement version. Downloading
+termic-amiga.json alone does not configure that catalog. Termic is not currently
+published in the upstream signed catalog; local catalog acceptance is distinct
+from automatic repository updates.
+
+**Do not directly upgrade a receipt created by the 0.2.6 or older recipe.**
+AmiPkg 0.7.11/0.7.12 force-removes the previous receipt's files before it runs the
+replacement preScript. Those older receipts include mutable starter projects
+and settings. A new preScript cannot protect files already removed by AmiPkg.
+
+Before a first managed upgrade, close Termic normally, finish workers, back up
+the installation and its package-manager database, and verify the target path
+in the replacement catalog entry. Re-register the old version against a small,
+dedicated bootstrap drawer using AmiPkg's supported `adopt` command. Re-adoption
+replaces ownership records without deleting the former files. For example,
+after selecting a catalog entry for this exact physical installation:
+
+```text
+MakeDir Work:Termic-Amiga/Program/PackageBootstrap
+Echo "Existing manual installation: 0.2.6 Beta" >Work:Termic-Amiga/Program/PackageBootstrap/version
+amipkg adopt termic-amiga Work:Termic-Amiga/Program/PackageBootstrap 0.2.6-beta
+amipkg upgrade termic-amiga
+```
+
+Substitute the actual installed version and path. Never adopt the entire
+Termic drawer: that would claim ownership of workspaces and credentials again.
+After installation, check the receipt excludes Config, Prompts and Projects,
+run TermicCheck, and verify the running window version. Subsequent managed
+upgrades use only application-file receipts. Obsolete files from the old manual
+installation remain unowned; inspect them separately rather than deleting them
+automatically. Do not edit AmiPkg's database directly.
+
+For a custom location, generate the catalog entry with `--install-dir`, for
+example `--install-dir Work:Termic-Amiga`. Preserve that destination when
+refreshing the catalog. Upstream `amipkg dir` affects generic packages, but does
+not relocate recipe destinations. The archive URL and SHA-256 remain identical
+to the published GitHub package. Back up before every upgrade: upstream removes
+old program files before installing replacements and does not provide an atomic
+rollback if the new installation fails. User data is excluded from the new
+receipt, but the application may need reinstalling after such a failure.
 
 ## Reproducible host commands
 
@@ -52,15 +99,15 @@ The current source also requires the offline Tiny drawer built using
 ```sh
 python3 scripts/amiga/package_native.py \
   --downloads downloads --binaries binaries --tiny /path/to/Tiny \
-  --output Termic-Amiga-0.2.6-beta.lha --lha /path/to/lha
+  --output Termic-Amiga-0.2.7-beta.lha --lha /path/to/lha
 
 python3 scripts/amiga/package_amipkg.py \
-  --archive Termic-Amiga-0.2.6-beta.lha \
-  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.6-beta/Termic-Amiga-0.2.6-beta.lha \
-  --version 0.2.6-beta --output termic-amiga.json
+  --archive Termic-Amiga-0.2.7-beta.lha \
+  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.7-beta/Termic-Amiga-0.2.7-beta.lha \
+  --version 0.2.7-beta --output termic-amiga.json
 ```
 
-These commands describe the 0.2.6 Beta release. For subsequent builds, select
+These commands describe the 0.2.7 Beta release. For subsequent builds, select
 a new version and its actual archive URL; never reuse a published URL for
 changed bytes.
 The URL must identify the exact bytes uploaded. Use a new output filename for
@@ -72,7 +119,7 @@ Clone the upstream authoring catalog and client separately, then validate:
 
 ```sh
 python3 scripts/amiga/validate_amipkg.py \
-  --archive Termic-Amiga-0.2.6-beta.lha --entry termic-amiga.json \
+  --archive Termic-Amiga-0.2.7-beta.lha --entry termic-amiga.json \
   --catalog /path/to/amiga-pkg --client /path/to/amipkg --lha /path/to/lha
 ```
 
@@ -93,6 +140,23 @@ and [AmiPkg client](https://github.com/thomas-luebker/amipkg).
 
 
 ## Physical installation status
+
+### 0.2.7 packaging validation
+
+The 0.2.7 package separates application receipts from mutable user data and
+adds an explicit catalog destination option. The portable suite ran 332 tests
+(one skip). Upstream authoring validation and the actual C parser/resolver/plan
+passed with ASan/UBSan. The host upgrade simulation removes all managed paths,
+reinstalls them, and checks that edited settings, prompts, starter source,
+another workspace and relay state survive. The plan also fits the native
+client's 256-file receipt limit.
+
+Native upgrade/reinstall acceptance is still pending. The initial transfer to
+an isolated test cache timed out before the installer ran. This is not a
+successful native AmiPkg upgrade result, and the prior physical results below
+must not be treated as validation of the new recipe.
+
+### Earlier physical installations
 
 Termic Amiga 0.2.4 Beta was installed on the A4000TX on 3 December 2026.
 The upgrade backed up existing files before replacement and verified all 82

@@ -1,7 +1,7 @@
 @DATABASE Termic.guide
 @INDEX Index
 @NODE MAIN "Termic Amiga - User Guide"
-@{b}Termic Amiga 0.2.6 Beta@{ub}
+@{b}Termic Amiga 0.2.7 Beta@{ub}
 Current source: offline Tiny and integrated Processors tab.
 Native MUI development workspace for AmigaOS 3.2 / 68020+.
 
@@ -104,6 +104,14 @@ MultiView is optional for viewing the AmigaGuide file outside Termic.
 A complete local installation kit contains the executables, Source,
 Template, SDK archives and installation scripts. The GitHub repository
 contains source; GitHub releases include kits and pinned AmiPkg entries.
+
+AmiPkg supports "amipkg upgrade termic-amiga" once the package is
+registered and its catalog contains the new version. From 0.2.7,
+package receipts exclude editable Config, Prompts and Projects files.
+Older receipts require safe one-time adoption before upgrading:
+read docs/amipkg-release.md on GitHub. Do not adopt the whole drawer.
+Close Termic and finish workers before upgrading, and keep a backup.
+Custom installation locations need a matching catalog recipe.
 
 Unpack a kit into a new drawer. In an Amiga Shell, for example:
 
@@ -627,7 +635,7 @@ Classic AmigaOS has no process isolation: review code before running it.
 @ENDNODE
 
 @NODE About "Version, support and credits"
-Termic Amiga 0.2.6 Beta. Native version source: Source/version.h.
+Termic Amiga 0.2.7 Beta. Native version source: Source/version.h.
 Workspace > About... and the About toolbar button show version and credits.
 AmigaDOS can inspect all three executable version tags:
 
