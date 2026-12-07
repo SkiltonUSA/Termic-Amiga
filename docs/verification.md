@@ -2156,3 +2156,27 @@ the root README/licence documents. The window inventory was unchanged. Each
 previous file is retained under `Program/Backup/schedule-1796614006`.
 Receipt: `.context/schedule/native-installed/passed.json`. The active Termic
 window was preserved; close/reopen after saving to load the new binaries.
+
+
+### Screen-titlebar menus (7 December 2026)
+
+`accept_native_menus.py` with the maintained `WorkspaceFormCheck menus`
+fixture passed on the Amiga using the reserved 55110 gateway. The main bar
+shows Workspace/Edit/Task/View/Tools/Settings/Help, while the Pi Rust dialog
+inherits Workspace/Settings/Help. The fixture checks menu placement, disabled
+Save, cancellation, real Right-Amiga-G/H, restoration of both windows and an
+unsaved buffer after iconification, and clean fixture shutdown. Both synthetic
+full-screen captures were inspected; they remain in local evidence, outside
+release staging. Earlier interrupted input runs were inspected and closed
+before the successful run; no production window was closed.
+
+All eight production native binaries rebuilt. The portable suite completed
+321 tests (one skip); the 25 native portable checks and Guide graph check also
+passed. This is automated hardware acceptance, not a human manual test or a
+new published release. MagicMenu interaction and other MUI menu appearance
+settings were not separately exercised.
+
+The next-launch TermicNative, Guide, ReadMe and generated top-level README/licence
+files were installed with CRC verification and rollback copies. The before/after
+window lists matched: the user's running Termic window was preserved. No release
+assets or screenshots were installed.

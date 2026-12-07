@@ -512,7 +512,7 @@ Workspace lists omit the idle [Ready] suffix; other task states remain visible.
 
 Development agent controls
 --------------------------
-View > Task image attachments adds up to two PNG/JPEG copies for Codex or
+Tools > Task image attachments adds up to two PNG/JPEG copies for Codex or
 Claude (512 KiB each, 4096 pixels per side, 4 million pixels total). Remove
 them to stop sending them on each turn. Tiny/Cursor/direct API do not accept
 images. Copies are task-local; original files are unchanged.
@@ -536,3 +536,11 @@ minimal Rust privately, without sudo or changing shell profiles.
 Builds use one job and offline cached dependencies; outputs are Pi Linux
 binaries, not Amiga executables. Stop waits for the Pi to stop its process group.
 See the Guide's Pi Rust page and docs/a314.md for setup and limits.
+
+Native screen menus
+------------------
+Hold the right mouse button to open Termic menus in the screen title bar.
+Pi utilities, Git/worktrees and image attachments are grouped under Tools.
+Tool and settings dialogs share Workspace, Settings and Help menus. Workspace >
+Iconify (Right-Amiga-H) retains open windows and unsaved text; reopen its Workbench icon
+to restore them. Jobs continue while iconified.

@@ -5,6 +5,38 @@ Settings next to Help, separators, command keys and disabled actions.
 The Workspace Open requester imports a source drawer into a managed project.
 The full workspace remains available beneath the menu strip.
 
+Like MiamiDX, menus appear in the **screen title bar** when Termic is active
+and the right mouse button is held. Move onto a heading, then release over
+an item to select it; release outside to cancel. MUI 5 owns the menus and
+their fonts, colours and command-key rendering. In **MUI Settings > Menus**,
+Global menus / Appearance offers **on screen titlebar** and **like system
+menus**; the latter uses the system menu style. Open these settings from
+Termic to customise this application's appearance. No extra toolbar or
+global Workbench preference change is required.
+
+Git/worktrees, Pi jobs, Pi console, Pi Rust and image attachments are grouped
+under **Tools**; **View** contains the workspace views and task panels.
+Tool and settings dialogs inherit an application-owned **Workspace / Settings / Help**
+strip. It offers Iconify, MUI Settings, Contents, shortcuts and About, without
+exposing task-changing or editor-save actions from an unrelated dialog.
+The main window retains its fuller window-owned strip. Existing menu-free
+reference windows (Guide, shortcuts, Commands, Prompts and About) stay menu-free.
+**Workspace > Iconify** (Right-Amiga-H) hides the application as a Workbench icon while
+retaining its windows and unsaved buffers. Reopen the icon to restore it;
+existing jobs continue. Native zoom still controls window versus full size.
+
+References: [MUI application menu inheritance](https://github.com/amiga-mui/muidev/wiki/MUI_Application#muia_application_menustrip),
+[Intuition menu behaviour](https://wiki.amigaos.net/wiki/Intuition_Menus) and
+[the MiamiDX reference](https://wiki.amigaspirit.hu/index.php/MiamiDx_networking_simplified).
+
+The maintained `scripts/amiga/accept_native_menus.py` acceptance driver uses
+`WorkspaceFormCheck` (its `menus` mode) and `ChromeProbe` on the reserved 55110
+gateway. It captures the main and inherited strips, sends actual Right-Amiga-G/H,
+and checks cancellation, disabled Save, iconify/restore and unsaved-buffer retention.
+It uses a private synthetic workspace and leaves the existing Termic window open.
+Pass `--fixture`, `--probe`, a fresh `--output` directory and `--pi-ssh-config`.
+Inspect interrupted runs before retrying; never replay input from their evidence.
+
 Edit actions follow the focused TextEditor gadget, including task instructions
 and selectable log output. Single-line fields keep their MUI editing behavior;
 Tab to a button before using application keys that a field consumes.
@@ -154,8 +186,9 @@ builds native GadTools menus using CreateMenusA and LayoutMenusA. Termic keeps
 MUI ownership of its equivalent native menu strip; ReBuild is a design reference,
 not a new runtime dependency or a replacement GUI toolkit.
 
-MagicMenu's `src/misc.c` hooks Intuition menu-strip functions; using ordinary
-MUI menus keeps Termic on that system path. No MagicMenu code is embedded.
+MagicMenu's `src/misc.c` hooks Intuition menu-strip functions. MUI 5 can
+render menus itself; select its system-menu appearance to use that path.
+No MagicMenu code is embedded and its runtime interaction is not verified.
 ToolsDaemon concerns Workbench launchers; the manual explains optional
 ToolsPrefs entries using absolute installation paths. Neither tool is installed
 or reconfigured by Termic. No system startup files are changed.

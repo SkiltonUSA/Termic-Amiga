@@ -407,22 +407,35 @@ Preset files and SETTINGS ToolTypes/CLI overrides are not implemented.
 @ENDNODE
 
 @NODE Menus "Menus and keyboard shortcuts"
-Hold the right mouse button to access the normal Amiga menu strip.
+Activate Termic and hold the right mouse button to show its menus in the
+screen title bar, as in MiamiDX. Move onto a heading and release over a
+command to choose it. Release outside the menus to cancel.
 Workspace and Edit come first; Settings is next to the rightmost Help menu.
 Separators group commands and unavailable actions are ghosted.
 Common buttons use icons with hover tooltips: floppy Save, triangle Run,
 square Stop, hammer Build, gear Settings, magnifier Find, speech bubble
 Prompts and keyboard Shortcuts. Dialog Save/Use/Cancel use floppy/check/cross.
 The menu names and keyboard commands remain descriptive.
+Tool and settings dialogs share Workspace > Iconify, Settings > MUI Settings and
+Help menus. Task/edit/save commands remain in the main window.
+Right-Amiga-H (Workspace > Iconify) hides Termic as a Workbench icon
+without discarding unsaved text
+or stopping jobs. Open that icon to restore its windows. Native zoom
+still switches between a full workspace and a smaller window.
+In MUI Settings > Menus, choose Global menus / Appearance:
+on screen titlebar, or like system menus for the system appearance.
+These are Termic appearance settings; global Workbench settings stay intact.
 
 Workspace: New Workspace..., Edit Workspace..., Open... (source import),
-           Save, Hide, Archive, Delete..., About..., Quit.
+           Save, Hide, Archive, Delete..., About..., Iconify, Quit.
 Edit: Cut, Copy, Paste, Erase, Select All, Undo, Redo.
 Task: New Task..., Edit Task..., Mark Done, Hide, Archive, Delete...,
            Build, Run, Start Agent, Cancel Job,
            Git Status, Git Diff.
 View: Agent, Editor, Build / CLI, Changes, Activity / processes...
-Tools: Process Monitor... (also available from View > Activity / processes...).
+Tools: Git branches and worktrees..., Pi / A314 jobs..., Pi console...,
+       Pi Rust..., Task image attachments..., Process Monitor..., Recovery.
+Process Monitor is also available from View > Activity / processes... .
 Right Amiga I opens Activity. See @{"Process monitor" LINK activitymonitor}.
 Settings: Preferences, MUI Settings..., Save Settings, Use Settings,
           Cancel Edits (the last three apply while Settings is open).
@@ -443,7 +456,7 @@ Ctrl T focuses transcript. F3 then finds text, PgUp/PgDn scroll, and
 Ctrl Home/End or Shift Alt comma/period go to top/latest. Ctrl Space starts
 line selection; Up/Down extends; Ctrl Space finishes; Right Amiga C copies.
 Esc returns to prompt. Ctrl C quits from prompt/transcript with save handling.
-These keys do not replace editor Tab. Select image files from View > Task image
+These keys do not replace editor Tab. Select image files from Tools > Task image
 attachments. Effort is in agent preferences. Independent subagent terminals
 are not available; optional read-only second opinions run through the proxy.
 Configure... in Keyboard shortcuts remaps 16 prompt/transcript actions.
@@ -1219,7 +1232,7 @@ The optional ZZ9000 details button does not offload Tiny inference.
 
 @NODE AgentImages "Task images and read-only second opinions"
 @{B}Selected task images@{UB}
-View > Task image attachments opens Add image, Remove and Close controls.
+Tools > Task image attachments opens Add image, Remove and Close controls.
 Choose up to two PNG/JPEG files: 512 KiB each, 4096 pixels per side,
 4 million pixels total. Copies stay with this task; originals are unchanged.
 Images go to Codex or Claude on each turn until removed. Tiny, Cursor,

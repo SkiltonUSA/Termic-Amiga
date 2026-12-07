@@ -121,7 +121,7 @@ enum
     WINDOW_DEPTH,
     WINDOW_ZOOM,
     SHORTCUTS, SHORTCUTSCLOSE, INSTRUCTIONS, HISTORY, HISTORYFIND, HISTORYNEXT,
-    LASTPROMPT, MENTION, COMMANDS, COMMANDSCLOSE, CLI_INLINE, CLI_FIELD, CLI_RESET, CLI_STOP_UI, CLI_MODE, NAV_FILTER, NAV_HIDE_PROJECT, NAV_HIDE_TASK, NAV_ARCHIVE_PROJECT, NAV_ARCHIVE_TASK, NAV_DELETE_PROJECT, NAV_DELETE_TASK, NAV_DELETE_CONFIRM, NAV_DELETE_CANCEL, WF_OPEN, WF_EDIT, WF_ROW_ADD, WF_MODE, WF_PROFILE, WF_REPO, WF_SAVE, WF_CLOSE, CR_OPEN=5200, SP_OPEN=5400, GT_OPEN=5500
+    LASTPROMPT, MENTION, COMMANDS, COMMANDSCLOSE, CLI_INLINE, CLI_FIELD, CLI_RESET, CLI_STOP_UI, CLI_MODE, NAV_FILTER, NAV_HIDE_PROJECT, NAV_HIDE_TASK, NAV_ARCHIVE_PROJECT, NAV_ARCHIVE_TASK, NAV_DELETE_PROJECT, NAV_DELETE_TASK, NAV_DELETE_CONFIRM, NAV_DELETE_CANCEL, WF_OPEN, WF_EDIT, WF_ROW_ADD, WF_MODE, WF_PROFILE, WF_REPO, WF_SAVE, WF_CLOSE, APP_ICONIFY=5199, CR_OPEN=5200, SP_OPEN=5400, GT_OPEN=5500
 };
 struct Job
 {
@@ -1218,7 +1218,7 @@ static int navigation_queue_reserved(const char *path)
 #include "git_ui.h"
 #include "workspace_form_ui.h"
 #include "images_ui.h"
-static Object *menu_items[NAV_DELETE_TASK + 1];
+static Object *menu_items[NAV_DELETE_TASK + 1], *utility_menus;
 static Object *edit_target(void)
 {
     Object *active = (Object *)value(win, MUIA_Window_ActiveObject);
@@ -1279,6 +1279,26 @@ static Object *new_menu(Object *strip, const char *title)
     DoMethod(strip, OM_ADDMEMBER, menu);
     return menu;
 }
+static void iconify_workspace(void)
+{
+    /* MUI retains open windows and unsaved buffers while iconified. */
+    set(app,MUIA_Application_Iconified,TRUE);
+}
+static void build_utility_menus(void)
+{
+    /* The application owns this strip. The main window owns its fuller strip.
+     * Utility dialogs inherit only commands that cannot switch task or save
+     * the wrong editor while a dialog has focus. */
+    Object *menu=new_menu(utility_menus,"Workspace");
+    menu_item(menu,"Iconify","H",APP_ICONIFY);
+    menu=new_menu(utility_menus,"Settings");
+    menu_item(menu,"MUI Settings...",NULL,MUIPREFS);
+    menu=new_menu(utility_menus,"Help");
+    menu_item(menu,"Contents...",NULL,HELP);
+    menu_item(menu,"Keyboard shortcuts...","K",SHORTCUTS);
+    menu_item(menu,NM_BARLABEL,NULL,0);
+    menu_item(menu,"About...","?",ABOUT);
+}
 static Object *build_menus(void)
 {
     Object *strip = MenustripObject, End;
@@ -1295,6 +1315,7 @@ static Object *build_menus(void)
     menu_item(menu, NM_BARLABEL, NULL, 0);
     menu_item(menu, "About...", "?", ABOUT);
     menu_item(menu, NM_BARLABEL, NULL, 0);
+    menu_item(menu, "Iconify", "H", APP_ICONIFY);
     menu_item(menu, "Quit", "Q", QUIT);
     menu = new_menu(strip, "Edit");
     menu_item(menu, "Cut", "X", CUT);
@@ -1329,17 +1350,18 @@ static Object *build_menus(void)
     menu_item(menu, "Task queue...", "J", Q_OPEN);
     menu_item(menu, "Scratchpads...", "L", SP_OPEN);
     menu_item(menu, "Review agent edits...", "U", CR_OPEN);
-    menu_item(menu, "Git branches and worktrees...", "G", GT_OPEN);
-    menu_item(menu, "Pi / A314 jobs...", NULL, GT_PI);
-    menu_item(menu, "Pi console...", NULL, PI_CONSOLE);
-    menu_item(menu,"Task image attachments...",NULL,IM_OPEN);
     menu_item(menu, "Activity / processes...", NULL, TM_ACTIVITY_OPEN);
     menu_item(menu, "Agent", "1", PAGE_AGENT);
     menu_item(menu, "Editor", "2", PAGE_EDITOR);
     menu_item(menu, "Build / CLI", "3", PAGE_OUTPUT);
     menu_item(menu, "Changes", "4", PAGE_CHANGES);
     menu = new_menu(strip, "Tools");
+    menu_item(menu, "Git branches and worktrees...", "G", GT_OPEN);
+    menu_item(menu, "Pi / A314 jobs...", NULL, GT_PI);
+    menu_item(menu, "Pi console...", NULL, PI_CONSOLE);
     menu_item(menu, "Pi Rust...", NULL, PR_OPEN);
+    menu_item(menu,"Task image attachments...",NULL,IM_OPEN);
+    menu_item(menu, NM_BARLABEL, NULL, 0);
     menu_item(menu, "Process Monitor...", "I", TM_ACTIVITY_OPEN);
     menu_item(menu, "Recovery...", "D", RC_OPEN);
     menu = new_menu(strip, "Settings");
@@ -1389,11 +1411,14 @@ static int build_ui(void)
     if(!workspace_class)return 0;
     workspace_fonts();
     profiles_load(&profile_live);
-    app = ApplicationObject, MUIA_Application_Title, TERMIC_APP_TITLE, MUIA_Application_Base, TERMIC_APP_BASE,
+    utility_menus=MenustripObject,End;
+    if(!utility_menus)return 0;
+    app = ApplicationObject, MUIA_Application_Menustrip,utility_menus, MUIA_Application_Title, TERMIC_APP_TITLE, MUIA_Application_Base, TERMIC_APP_BASE,
     MUIA_Application_Version, version_tag + 1, MUIA_Application_SingleTask, TRUE,
     MUIA_Application_Description, "Native Amiga development workspace", End;
     if (!app)
         return 0;
+    build_utility_menus();
     project_pane=VGroup,GroupFrame,InnerSpacing(2,2),MUIA_Group_Spacing,2,
         Child,label("Workspace"),
         Child,HGroup,Child,navigation_caption("Show"),Child,navigation_filter=cycle(navigation_filters),End,
@@ -1754,6 +1779,9 @@ int main(int argc, char **argv)
                 break;
             case HELP:
                 open_help();
+                break;
+            case APP_ICONIFY:
+                iconify_workspace();
                 break;
             case MUIPREFS:
                 DoMethod(app, MUIM_Application_OpenConfigWindow, 0);

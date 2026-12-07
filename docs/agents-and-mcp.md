@@ -97,7 +97,7 @@ updated proxy handshake and is refused by unsupported providers.
 
 ### Selected task images
 
-Use **View > Task image attachments...** to add or remove PNG/JPEG files.
+Use **Tools > Task image attachments...** to add or remove PNG/JPEG files.
 Termic copies up to two images into the selected task's `.attachments` drawer;
 originals are unchanged. Each image must be at most 512 KiB, 4096 pixels per side
 and 4,194,304 pixels in total. The list is saved in `.agent-images.json`. Copies

@@ -27,6 +27,7 @@ static void pump(void)
  ULONG id,signals;int i;
  for(i=0;i<3;i++) {
   while((id=DoMethod(app,MUIM_Application_NewInput,&signals))!=0) {
+   if(id==APP_ICONIFY){iconify_workspace();continue;}
    if(id==NAV_SELECT || id==NAV_TOGGLE || (id>=NAV_FILTER && id<=NAV_DELETE_CANCEL))navigation_event(id);
    else if(id>=GT_OPEN && id<=PR_CLOSE)git_event(id);
    else if(id>=WF_OPEN && id<=WF_CLOSE)workspace_form_event(id);
@@ -126,6 +127,32 @@ static int add_task_pointer(const char *parent)
  im.MouseX=_mleft(navigation)+navigation_add_offset(navigation_row(row_index(parent,0)))+5;im.MouseY=y;
  if(!navigation_pointer(&im))return 0;pump();return 1;
 }
+static Object *menu_child(Object *parent,ULONG attribute,const char *title)
+{
+ struct MinList *list;APTR state;Object *child;char *name;
+ if(!parent)return NULL;list=(struct MinList *)value(parent,MUIA_Family_List);if(!list)return NULL;
+ state=list->mlh_Head;
+ while((child=NextObject(&state))) {
+  name=(char *)value(child,attribute);
+  if(name && name!=(char *)NM_BARLABEL && !strcmp(name,title))return child;
+ }
+ return NULL;
+}
+static Object *mui_menu(Object *window,const char *name)
+{
+ Object *strip=(Object *)value(window,MUIA_Window_Menustrip);
+ if(!strip)strip=(Object *)value(app,MUIA_Application_Menustrip);
+ return menu_child(strip,MUIA_Menu_Title,name);
+}
+static Object *mui_item(Object *window,const char *name,const char *title)
+{return menu_child(mui_menu(window,name),MUIA_Menuitem_Title,title);}
+static int menu_target(struct Window *window)
+{
+ char path[PATH_SIZE],text[256];
+ snprintf(text,sizeof(text),"{\"menu_x\":20,\"menu_y\":%d,\"cancel_x\":%d,\"cancel_y\":%d}",
+  window->WScreen->BarHeight/2,window->WScreen->Width-2,window->WScreen->Height-2);
+ join(path,project_root,"menu-target.json");return save_text(path,text,sizeof(text));
+}
 int main(int argc,char **argv)
 {
  char path[PATH_SIZE],template_path[PATH_SIZE],report[128],*raw,created[PATH_SIZE],child[PATH_SIZE],preserved_c[128];
@@ -144,6 +171,7 @@ int main(int argc,char **argv)
  set(win,MUIA_Window_Title,"Termic: Workspace test");CHECK(workspace_open_initial());pump();
  window=(struct Window *)value(win,MUIA_Window_Window);CHECK(window);resize_window(window,1024,700);
  load_projects();strcpy(project,alpha);load_tasks();pump();navigation_expand(beta,1);navigation_rebuild();pump();
+ if(argc==3 && !strcmp(argv[2],"menus"))goto menu_checks;
  if(argc==3 && !strcmp(argv[2],"rust")){strcpy(current,alpha);set(source,MUIA_TextEditor_Contents,"/* New workspace */");goto rust_checks;}
  CHECK(!projectname && !taskname);CHECK(row_contains(alpha,0,"< \33bHello Amiga\33n [+]"));
  CHECK(row_contains(atask,2,"      Review changes"));
@@ -261,6 +289,34 @@ rust_checks:
  CHECK(dialog->Width<=340 && dialog->Height<=280);
  CHECK(_mbottom(workspace_form_ok)<dialog->Height-dialog->BorderBottom);
  CHECK(frame("compact"));press(workspace_form_cancel);
+ goto finish;
+menu_checks:
+ /* MUI 5 can render its own screen bar without Window->MenuStrip. */
+ CHECK(mui_menu(win,"Workspace") && mui_menu(win,"Edit") && mui_menu(win,"Task"));
+ CHECK(mui_menu(win,"View") && mui_menu(win,"Tools") && mui_menu(win,"Settings") && mui_menu(win,"Help"));
+ CHECK(mui_item(win,"Tools","Pi Rust...") && mui_item(win,"Tools","Pi console..."));
+ CHECK(!mui_item(win,"View","Pi console..."));
+ menu_enabled(SAVE,0);CHECK(!value(mui_item(win,"Workspace","Save"),MUIA_Menuitem_Enabled));
+ ChangeWindowBox(window,0,window->WScreen->BarHeight+1,window->WScreen->Width,window->WScreen->Height-window->WScreen->BarHeight-1);pump();
+ set(win,MUIA_Window_ActiveObject,NULL);
+ CHECK(menu_target(window));CHECK(frame("menu-main"));
+ /* The driver cancels the mouse menu, then sends its real Amiga-G command. */
+ CHECK(value(git_window,MUIA_Window_Open));action(GT_CLOSE);
+ menu_enabled(SAVE,1);CHECK(value(mui_item(win,"Workspace","Save"),MUIA_Menuitem_Enabled));
+ action(PR_OPEN);dialog=(struct Window *)value(rust_window,MUIA_Window_Window);CHECK(dialog);
+ CHECK(!value(rust_window,MUIA_Window_NoMenus));
+ CHECK(mui_menu(rust_window,"Workspace") && mui_menu(rust_window,"Settings") && mui_menu(rust_window,"Help"));
+ CHECK(!mui_menu(rust_window,"Task") && !mui_menu(rust_window,"Edit"));
+ CHECK(!mui_item(rust_window,"Workspace","Save") && !mui_item(rust_window,"Workspace","Quit"));
+ CHECK(menu_target(dialog));CHECK(frame("menu-utility"));
+ CHECK(value(rust_window,MUIA_Window_Open));
+ set(source,MUIA_TextEditor_Contents,"/* Unsaved menu fixture */");
+ CHECK(frame("menu-iconify"));
+ CHECK(value(app,MUIA_Application_Iconified));CHECK(!value(win,MUIA_Window_Window));
+ set(app,MUIA_Application_Iconified,FALSE);pump();
+ CHECK(value(win,MUIA_Window_Window) && value(rust_window,MUIA_Window_Window));
+ CHECK(source_contains("Unsaved menu fixture"));CHECK(!file_has(current,opened,"Unsaved menu fixture"));
+ action(PR_CLOSE);
 finish:
  navigation_clear();cli_view_cleanup();termic_monitor_close();if(app)MUI_DisposeObject(app);navigation_free_class();
  if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);

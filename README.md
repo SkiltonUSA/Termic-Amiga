@@ -23,7 +23,7 @@ AI agents and task tracking in one application.
 - **Pi integration:** Git/GitHub, source synchronisation with conflict checks,
   search/indexing, and gateway discovery with authenticated pairing and revocation.
 - **Native tools:** integrated processor monitoring, profile/prompt presets,
-  keyboard shortcuts and a MUI Guide.
+  native screen-bar menus, keyboard shortcuts and a MUI Guide.
 
 These describe the **current development build**. The published **0.2.5 Beta**
 archives predate some additions. See [implementation and test status](docs/implementation-status.md)
