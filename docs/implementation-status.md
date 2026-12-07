@@ -23,13 +23,13 @@ documentation and relevant automated/physical acceptance have passed.
 | Agent controls | Provider-supported reasoning/image input/hooks, live access changes, subagent/session controls | Effort dropdown and Codex/Claude mappings implemented, built and physically tested in candidate; installed for next launch on 5 December. Native hooks, Codex/Claude forks, explicit task images and optional text-only second opinions implemented. MUI Save/Use/Cancel, provider gating, image add/remove, busy guard, resize and shutdown passed. Real Codex image + fork, host-only advice and native second-opinion + image integration passed; parallel/race hardware acceptance passed. Claude physical acceptance is blocked by its organization disabling subscription access. Installed for next launch on 6 December, preserving the running window |
 | Preferences/prompts | Presets, SETTINGS overrides, labels and explicit task/profile destinations | Review/Balanced/Deep profile presets, per-profile default instructions and explicit prompt destinations implemented. Existing Save/Use/Cancel supplies saved versus temporary overrides. Portable tests and the first MUI functional run passed. Gateway recovered after diagnosing a classic filename-limit collision. Corrected black-editor and fixture timer-cleanup acceptance passed; installed for next launch on 6 December. Arbitrary desktop SETTINGS JSON overrides remain outside supported native fields |
 | Distribution | AmiPkg catalog submission/signing, Mac Developer ID/notarization, Windows signing path | Candidate Mac proxy built and verified with Developer ID + hardened runtime; bundled smoke/mailbox/adapter/desktop acceptance passed. Notarization credential profile, Windows signing identity and upstream catalog submission remain pending |
-| Fresh 0.2.6 AmiPkg acceptance | Complete official native installation in an isolated drawer and restore production | Host archive/dependency/file-plan validation passed. Full official native installation remains pending; feature-specific physical checks do not substitute for this |
+| Native 0.2.7 AmiPkg acceptance | Isolated upgrade/reinstall, fresh defaults and production upgrade | Passed with the official native client and exact GitHub archive. Edited files survived isolated upgrade and reinstall; fresh defaults passed twice. Production 0.2.7 launched, dependency and receipt-integrity checks passed, and 127 existing user files were unchanged. The open Pi Terminal launcher remains identical but unowned; see [upgrade details](amipkg-release.md) |
 
-The complete development increment is installed for the next Termic launch,
-with CRC-verified binaries, Guide/ReadMe and top-level README/licence files and
-rollback copies. The existing running window was preserved. The Mac proxy and
-Pi worker are also updated. This does not constitute a new published release
-or official fresh AmiPkg installation acceptance.
+The 0.2.7 Beta production installation is running after a native AmiPkg upgrade
+from the exact GitHub release archive, with rollback copies retained. The Mac
+proxy and Pi worker were updated previously. The feature-specific acceptance
+results above remain scoped to the builds and dates recorded; the packaging
+and launch checks do not replace manual testing of every feature.
 Hardware tests use isolated fixtures and the reserved gateway on port 55110.
 No unsupported metric, mock result, or configured-but-unexercised provider is
 reported as a completed feature. Test captures remain outside release staging.

@@ -53,8 +53,9 @@ AmiPkg 0.7.11/0.7.12 force-removes the previous receipt's files before it runs t
 replacement preScript. Those older receipts include mutable starter projects
 and settings. A new preScript cannot protect files already removed by AmiPkg.
 
-Before a first managed upgrade, close Termic normally, finish workers, back up
-the installation and its package-manager database, and verify the target path
+Before a first managed upgrade, close Termic and its Pi Terminal normally,
+finish workers, back up the installation and its package-manager database,
+and verify the target path
 in the replacement catalog entry. Re-register the old version against a small,
 dedicated bootstrap drawer using AmiPkg's supported `adopt` command. Re-adoption
 replaces ownership records without deleting the former files. For example,
@@ -74,6 +75,12 @@ run TermicCheck, and verify the running window version. Subsequent managed
 upgrades use only application-file receipts. Obsolete files from the old manual
 installation remain unowned; inspect them separately rather than deleting them
 automatically. Do not edit AmiPkg's database directly.
+
+An open Pi Terminal can hold `Program/Tools/Pi/Terminal` in use. The tested
+native client can report installation success while omitting an in-use file
+from its receipt. Check receipt coverage as well as `amipkg doctor`; doctor
+only checks files that were recorded. Close the terminal before upgrading,
+or before a subsequent `amipkg reinstall termic-amiga` to complete ownership.
 
 For a custom location, generate the catalog entry with `--install-dir`, for
 example `--install-dir Work:Termic-Amiga`. Preserve that destination when
@@ -151,10 +158,40 @@ reinstalls them, and checks that edited settings, prompts, starter source,
 another workspace and relay state survive. The plan also fits the native
 client's 256-file receipt limit.
 
-Native upgrade/reinstall acceptance is still pending. The initial transfer to
-an isolated test cache timed out before the installer ran. This is not a
-successful native AmiPkg upgrade result, and the prior physical results below
-must not be treated as validation of the new recipe.
+The official native AmiPkg 0.7.11 client upgraded an isolated bootstrap receipt
+from 0.2.6 to 0.2.7 and then reinstalled 0.2.7 successfully. All runtime/build
+dependency checks passed. The new receipt contains 191 application files;
+live Config, Prompts and Projects files are excluded. Three deliberately edited
+settings, prompt and starter-source files survived both operations unchanged.
+A separate fresh-defaults check ran twice, verifying the empty API key, model,
+starter source and nested SKILL.md guidance.
+
+These tests used the exact GitHub draft archive, downloaded by the Pi and
+copied over A314. Its SHA-256 is
+`8d6e34e7d54015392db5e0802a2697a80df132e26963cad973508a15b15a3d1a`;
+the native client verified it before installation. An initial slow transfer
+through the control bridge timed out before any installer ran. Recovery resumed
+the saved reservation after target inspection; the incomplete transfer was
+replaced by the verified Pi download. Installer completion receipts prevented
+replaying operations when the host monitor reconnected.
+
+The production installation was upgraded with the same GitHub bytes on
+7 December 2026. Seven component version checks, runtime dependencies,
+launcher target and `amipkg doctor` passed; the 0.2.7 Beta window stayed open
+and its application port remained registered. All 127 existing settings, prompt
+and workspace files matched their pre-install SHA-256 hashes. Rollback copies
+were retained under Program/Backup.
+
+The production receipt contains 190 files. One additional file, the Pi Terminal
+launcher, was already identical to the release but held open by the existing
+Pi console. That console was preserved; its launcher remains unowned until a
+reinstall with the console closed. The isolated closed-console installation
+recorded all 191 files. This acceptance verifies installation and launch,
+not a new manual regression pass over every application feature.
+
+This is a location-specific local catalog, not publication in the upstream
+signed catalog. Use Pi/A314 for large release downloads: the control bridge's
+small file-transfer chunks are unsuitable for the complete SDK-bearing kit.
 
 ### Earlier physical installations
 
