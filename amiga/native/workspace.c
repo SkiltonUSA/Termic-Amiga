@@ -43,7 +43,8 @@ int source_name(const char *s)
     }
     dot = strrchr(s, '.');
     return dot && (!strcmp(dot, ".c") || !strcmp(dot, ".h") || !strcmp(dot, ".txt") ||
-                   !strcmp(dot, ".md") || !strcmp(dot, ".py") ||
+                   !strcmp(dot, ".md") || !strcmp(dot, ".py") || !strcmp(dot, ".rs") ||
+                   !strcmp(dot, ".toml") || !strcmp(s, "Cargo.lock") ||
                    !strcmp(dot, ".rexx") || !strcmp(dot, ".rx"));
 }
 int agent_source_name(const char *path)

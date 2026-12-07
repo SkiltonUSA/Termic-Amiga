@@ -1339,6 +1339,7 @@ static Object *build_menus(void)
     menu_item(menu, "Build / CLI", "3", PAGE_OUTPUT);
     menu_item(menu, "Changes", "4", PAGE_CHANGES);
     menu = new_menu(strip, "Tools");
+    menu_item(menu, "Pi Rust...", NULL, PR_OPEN);
     menu_item(menu, "Process Monitor...", "I", TM_ACTIVITY_OPEN);
     menu_item(menu, "Recovery...", "D", RC_OPEN);
     menu = new_menu(strip, "Settings");
@@ -1712,7 +1713,7 @@ int main(int argc, char **argv)
             }
             if(id>=IM_OPEN && id<=IM_CLOSE){images_event(id);continue;}
             if(id>=WF_OPEN && id<=WF_CLOSE) {workspace_form_event(id);continue;}
-            if(id>=GT_OPEN && id<=GT_UPSTREAM) {git_event(id);continue;}
+            if(id>=GT_OPEN && id<=PR_CLOSE) {git_event(id);continue;}
             if(id>=SP_OPEN && id<=SP_REFRESH) {pad_event(id);continue;}
             if(id>=RC_OPEN && id<=RC_QUEUE) {recovery_event(id);continue;}
             if(id>=MQ_OPEN && id<=MQ_CLEAR) {message_event(id);continue;}
@@ -1875,7 +1876,7 @@ int main(int argc, char **argv)
                 name = (char *)value(newname, MUIA_String_Contents);
                 if (!source_name(name) || strchr(name, '/'))
                 {
-                    message("Use .c, .h, .py, .rexx, .rx, .txt or .md filenames.");
+                    message("Use .c, .h, .rs, .toml, Cargo.lock, .py, .rexx, .rx, .txt or .md.");
                     break;
                 }
                 join(path, current, name);

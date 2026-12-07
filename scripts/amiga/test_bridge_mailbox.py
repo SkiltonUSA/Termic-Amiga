@@ -13,6 +13,7 @@ def dump(raw, offset):
 
 
 class Session:
+    operation_timeout = 60
     def __init__(self):
         self.files = {}; self.calls = []; self.list_replies = []
         self.on_checksum = None; self.check_replies = []; self.read_reply = None; self.delete = True; self.bad_crc = False; self.bad_rename = False

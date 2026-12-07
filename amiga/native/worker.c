@@ -100,6 +100,12 @@ static LONG run_command(const char *command)
         free(errors);}
     return stopping?20:rc;
 }
+static int run_pi_rust(const char *operation);
+static int rust_project(void)
+{
+    BPTR lock=Lock((STRPTR)"Cargo.toml",ACCESS_READ);
+    if(!lock)return 0;UnLock(lock);return 1;
+}
 static const char *last_build_error;
 static LONG run_build(void)
 {
@@ -107,6 +113,7 @@ static LONG run_build(void)
     char *receipt;
     const char *message = "Build exited before Program.new was promoted. Let successful nested scripts reach EOF instead of Quit 0.\n";
     last_build_error=NULL;
+    if(rust_project())return run_pi_rust("build");
     /* Reject locked compiler output before Shell enters redirection retries.
      * MODE_READWRITE checks availability without truncating the previous log. */
     {BPTR log=Open((STRPTR)"build.log",MODE_READWRITE);
@@ -135,7 +142,7 @@ static LONG run_build(void)
 int build_project(void)
 {
     LONG r = run_build();
-    printf("Local compiler exit code: %ld\n", (long)r);
+    printf("Compiler exit code: %ld\n", (long)r);
     return r == 0;
 }
 /* Resolve existing files (or a new file's parent) and reject links outside
@@ -331,7 +338,8 @@ char *project_execute(const char *action, const char *path)
                 rc=run_binary("Termic:Tools/MicroPython/micropython",args);
             }
         }
-    } else if (!strcmp(action, "program")) {
+    } else if (!strcmp(action, "program") && rust_project()) rc=run_pi_rust("run");
+    else if (!strcmp(action, "program")) {
         unsigned char header[4];
         file = project_inside("Program") ? fopen("Program", "rb") : NULL;
         if (!file) error = "Program is missing or outside the workspace. Build first.";
@@ -591,7 +599,7 @@ int main(int argc, char **argv)
     else if (!strcmp(action, "--build"))
         result = build_project() ? 0 : 20;
     else if (!strcmp(action, "--run"))
-        result = run_command("Program");
+        result = rust_project()?run_pi_rust("run"):run_command("Program");
     else if (!strcmp(action, "--agent"))
         result = run_profile();
     else if (!strcmp(action, "--shell") || !strcmp(action, "--rexx") || !strcmp(action, "--python"))

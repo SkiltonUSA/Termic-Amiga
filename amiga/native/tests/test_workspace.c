@@ -13,6 +13,8 @@ int main(void)
                          NULL};
     int i;
     assert(source_name("main.c"));
+    assert(source_name("src/main.rs"));assert(source_name("Cargo.toml"));assert(source_name("Cargo.lock"));
+    assert(!source_name(".cargo/config.toml"));assert(!source_name("other.lock"));
     assert(source_name("src/util.h"));
     assert(source_name("scripts/demo.py"));
     assert(source_name("scripts/demo.rexx"));

@@ -78,16 +78,16 @@ def dynamic_tools(readonly, advice=False):
         return {'type': 'function', 'name': name, 'description': description,
                 'inputSchema': {'type': 'object', 'properties': {x: {'type': 'string'} for x in fields},
                                 'required': fields, 'additionalProperties': False}}
-    all_tools = [spec('list_sources', 'List C/H, Python, ARexx, text and Markdown files in the selected Amiga task.', []),
+    all_tools = [spec('list_sources', 'List C/H, Rust, Cargo manifests, Python, ARexx, text and Markdown files in the selected Amiga task.', []),
                  spec('read_source', 'Read main.c from the Amiga task.', []),
-                 spec('read_file', 'Read a task C/H, Python, ARexx, text or Markdown file or named project guidance.', ['path']),
+                 spec('read_file', 'Read a task C/H, Rust, Cargo manifests, Python, ARexx, text or Markdown file or named project guidance.', ['path']),
                  spec('write_source', 'Replace main.c, preserving a backup. Maximum 32 KiB.', ['source']),
-                 spec('write_file', 'Save a task C/H, Python, ARexx, text or Markdown file with a backup. Maximum 32 KiB.', ['path', 'source']),
-                 spec('build', 'Compile the selected task on the Amiga. Returns output and exit code.', []),
+                 spec('write_file', 'Save a task C/H, Rust, Cargo manifests, Python, ARexx, text or Markdown file with a backup. Maximum 32 KiB.', ['path', 'source']),
+                 spec('build', 'Build Cargo.toml on Pi Linux or native sources on Amiga. Returns output and exit code.', []),
                  spec('system_info', 'Read live Amiga hardware, OS and runtime information.', []),
                  spec('run_arexx', 'Execute a saved workspace .rexx or .rx script. Waits for exit; returns output and exit code.', ['path']),
                  spec('run_python', 'Execute a saved workspace .py file with MicroPython. Waits for exit; returns output and exit code.', ['path']),
-                 spec('run_program', 'Run workspace Program after a successful build in this turn. Waits for exit; returns output and exit code.', [])]
+                 spec('run_program', 'Run Pi Cargo or Amiga Program after a successful build in this turn. Waits for exit; returns output and exit code.', [])]
     if advice:
         from agent_advice import SPEC
         all_tools.append(SPEC)
@@ -189,7 +189,9 @@ class Bridge:
         return self.root + '/' + name
 
     async def call(self, name, args):
-        r = await asyncio.wait_for(self.session.call_tool(name, args), 45)
+        # Let the reservation client enforce its configured deadline first.
+        # A shorter outer timeout used to abandon valid large A314 uploads.
+        r = await asyncio.wait_for(self.session.call_tool(name, args), self.session.operation_timeout + 5)
         text = '\n'.join(getattr(c, 'text', '') for c in r.content)
         errors = ('[ERROR]', 'ERROR:', 'Error:', '[STILL RUNNING]', 'Cannot read remote file')
         # Hex-dump ASCII columns may contain error text from the task itself.
@@ -641,7 +643,7 @@ async def run_job(bridge, job, executable, home, work):
                   'developerInstructions': job['instructions'] + '\nUse only the supplied Amiga tools. '
                   'There is no local project, shell, browser or subagent access. Use run_arexx, run_python, or build then run_program when the task requests execution. '
                   'When available, consult_agent requests a text-only second opinion; it cannot execute or inspect files. '
-                  'Write ASCII C89 or ARexx source. Do not attempt to install tools or obtain credentials.'}
+                  'Use ASCII C89/ARexx for Amiga projects. If Cargo.toml exists, use Rust for Pi Linux; build and run_program route over A314 to offline Cargo. Do not attempt to install tools or obtain credentials.'}
         if job['model']:
             config['model'] = job['model']
         if job['thread']:

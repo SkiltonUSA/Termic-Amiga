@@ -8,10 +8,10 @@
 static int pi_run(const char *request_file,int git_request)
 {
     char *root=NULL,*raw=NULL,*listing=NULL,*name,*next,*body,*wire=NULL;
-    char workspace[384],id[32],path[512],pending[512],response[512],cancel[512];
-    cJSON *input=NULL,*job=NULL,*files=NULL,*reply=NULL,*field;BPTR lock;
-    struct DateStamp stamp;unsigned long seconds;unsigned count=0,total=0,ticks=0;
-    int result=20,stopping=0,announced=0,attempt,alive=0,transfer=0;double heartbeat=0;
+    char workspace[384],id[32],path[512],pending[512],response[512],cancel[512],progress[512];
+    cJSON *input=NULL,*job=NULL,*files=NULL,*reply=NULL,*field;BPTR lock;const char *rust_operation=NULL;
+    struct DateStamp stamp;unsigned long seconds;unsigned count=0,total=0,ticks=0;unsigned long progress_end=0;
+    int result=20,stopping=0,announced=0,attempt,alive=0,transfer=0,rust=0,is_rust=0;double heartbeat=0;
     if(git_request && !pit_recover()){puts("Resolve the pending Pi import before another Git operation.");goto done;}
     root=read_preference("pi-root.txt",384);
     if(!root){root=malloc(32);if(root)strcpy(root,"PI0:Termic/jobs");}
@@ -31,6 +31,7 @@ static int pi_run(const char *request_file,int git_request)
         field=reply?cJSON_GetObjectItem(reply,"protocol"):NULL;
         if(!cJSON_IsNumber(field) || field->valuedouble!=1){cJSON_Delete(reply);reply=NULL;break;}
         field=cJSON_GetObjectItem(reply,"git_transfer");transfer=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"rust");rust=cJSON_IsNumber(field) && field->valueint==1;
         field=cJSON_GetObjectItem(reply,"time");
         if(cJSON_IsNumber(field) && field->valuedouble>0) {
             if(attempt && field->valuedouble!=heartbeat)alive=1;
@@ -52,6 +53,7 @@ static int pi_run(const char *request_file,int git_request)
     snprintf(pending,sizeof(pending),"%s/%s.tmp",root,id);
     snprintf(response,sizeof(response),"%s/%s.res",root,id);
     snprintf(cancel,sizeof(cancel),"%s/%s.cancel",root,id);
+    snprintf(progress,sizeof(progress),"%s/%s.prog",root,id);
     lock=Lock((STRPTR)path,ACCESS_READ);if(lock){UnLock(lock);puts("Pi job ID collision; retry.");goto done;}
     if(IoErr()!=ERROR_OBJECT_NOT_FOUND)goto done;
     lock=Lock((STRPTR)response,ACCESS_READ);if(lock){UnLock(lock);puts("Pi receipt ID collision; retry.");goto done;}
@@ -62,7 +64,15 @@ static int pi_run(const char *request_file,int git_request)
     field=cJSON_GetObjectItem(input,"action");
     if(!cJSON_IsString(field)){puts("Pi job action missing.");goto done;}
     cJSON_AddStringToObject(job,"action",git_request?"git":field->valuestring);
-    if((git_request && pi_git_snapshot(field->valuestring)) || (!git_request && !strcmp(field->valuestring,"index"))) {
+    is_rust=!git_request && !strcmp(field->valuestring,"rust");
+    if(is_rust && !rust){puts("Update the Pi worker: Rust capability is required.");goto done;}
+    if(is_rust) {
+        rust_operation=cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(input,"options"),"operation"));
+        if(!rust_operation || (strcmp(rust_operation,"status") && strcmp(rust_operation,"build") &&
+           strcmp(rust_operation,"test") && strcmp(rust_operation,"run"))) {puts("Invalid Pi Rust operation.");goto done;}
+    }
+    if((git_request && pi_git_snapshot(field->valuestring)) || (!git_request && !strcmp(field->valuestring,"index")) ||
+       (is_rust && strcmp(rust_operation,"status"))) {
         listing=list_project_sources();if(!listing)goto done;
         name=listing;
         while(*name) {
@@ -94,14 +104,15 @@ static int pi_run(const char *request_file,int git_request)
     cJSON_AddItemToObject(job,"files",files);files=NULL;
     wire=cJSON_PrintUnformatted(job);if(!wire || !save_text(pending,wire,2097152))goto done;
     if(!Rename((STRPTR)pending,(STRPTR)path)){DeleteFile((STRPTR)pending);goto done;}
-    printf("Pi/A314 job %s queued. Git, indexing and downloads run on the Pi.\n",id);fflush(stdout);
+    printf("Pi/A314 job %s queued. This operation runs on the Pi.\n",id);fflush(stdout);
     for(;;) {
         raw=read_text(response,PI_TRANSFER_LIMIT);
         if(raw) {
             reply=cJSON_Parse(raw);free(raw);raw=NULL;
             {int rc=pi_reply(reply,id,&body);
              if(rc>=0) {
-                result=stopping?20:rc;printf("%s\n",body);
+                result=stopping?20:rc;printf("%s%s\n",is_rust?"[Pi completion]\n":"",body);
+                if(is_rust)save_text(".command.log",body,65536);
                 if(!result && git_request) {
                     cJSON *options=cJSON_GetObjectItem(job,"options"),*repo=cJSON_GetObjectItem(options,"repository"),
                         *branch=cJSON_GetObjectItem(options,"branch"),*operation=cJSON_GetObjectItem(options,"action"),
@@ -120,9 +131,22 @@ static int pi_run(const char *request_file,int git_request)
                         if(result)puts("Pi operation finished, but Amiga import/baseline was not completed. Review the activity before retrying.");
                     }
                 }
-                DeleteFile((STRPTR)path);DeleteFile((STRPTR)cancel);break;
+                DeleteFile((STRPTR)path);DeleteFile((STRPTR)cancel);DeleteFile((STRPTR)progress);break;
              }}
             cJSON_Delete(reply);reply=NULL;
+        }
+        if(is_rust && ticks%4==0) {
+            cJSON *notice,*identity,*start,*end,*text,*protocol;
+            raw=read_text(progress,65536);notice=raw?cJSON_Parse(raw):NULL;free(raw);raw=NULL;
+            identity=cJSON_GetObjectItem(notice,"id");start=cJSON_GetObjectItem(notice,"start");
+            end=cJSON_GetObjectItem(notice,"end");text=cJSON_GetObjectItem(notice,"text");protocol=cJSON_GetObjectItem(notice,"protocol");
+            if(cJSON_IsNumber(protocol) && protocol->valueint==1 && cJSON_IsString(identity) && !strcmp(identity->valuestring,id) &&
+               cJSON_IsNumber(start) && cJSON_IsNumber(end) && start->valuedouble>=0 && end->valuedouble>start->valuedouble &&
+               end->valuedouble<=2097152 && end->valuedouble>progress_end && cJSON_IsString(text)) {
+                if(start->valuedouble>progress_end)puts("[Earlier Pi progress omitted; full bounded output follows on completion.]");
+                pi_console_text(text->valuestring);fputs(text->valuestring,stdout);fflush(stdout);progress_end=(unsigned long)end->valuedouble;
+            }
+            cJSON_Delete(notice);
         }
         if(cancel_requested() || ticks>=18000)stopping=1;
         if(stopping && !announced) {
@@ -142,6 +166,14 @@ static int run_pi_job(const char *path,int git_request)
 {
     struct Process *process=(struct Process *)FindTask(NULL);APTR old=process->pr_WindowPtr;int result;
     process->pr_WindowPtr=(APTR)-1;result=pi_run(path,git_request);process->pr_WindowPtr=old;return result;
+}
+static int run_pi_rust(const char *operation)
+{
+    char request[128];
+    save_text(".command.log","Pi Rust could not start. Check the task activity and Pi worker.\n",128);
+    snprintf(request,sizeof(request),"{\"action\":\"rust\",\"options\":{\"operation\":\"%s\"}}",operation);
+    if(!save_text(".pi-rust-request",request,128))return 20;
+    return run_pi_job(".pi-rust-request",0);
 }
 static int run_pi_git_action(const char *action)
 {

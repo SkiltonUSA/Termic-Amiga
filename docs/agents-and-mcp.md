@@ -290,9 +290,9 @@ Existing profile IDs and credentials are retained; the original built-in
 Amiga Shell display name becomes Amiga CLI, unless it was customized.
 
 The editor and project/task source copies accept `.py`, `.rexx` and `.rx`.
-C/H, Python and ARexx receive live syntax colours.
+C/H, Rust, Python and ARexx receive live syntax colours.
 The cloud agent and MCP can also read the six named project guidance files.
-Agent and MCP source writes support C/H, Python, ARexx and text/Markdown,
+Agent and MCP source writes support C/H, Rust, Cargo manifests, Python, ARexx and text/Markdown,
 while reserved metadata and project guidance remain protected.
 This adds script execution, not custom Termic ARexx automation commands.
 ARexx uses the system RX command and requires a running RexxMast.
@@ -356,3 +356,16 @@ refuses if the selected task changed. Profile insertion opens an editable draft
 for Save, Use or Cancel and refuses to overwrite an already-open profile draft.
 It appends, never sends automatically, and refuses text exceeding the profile
 limit. The existing Insert + Use action also uses the prompt library until reboot.
+
+### Pi Rust target
+
+A root `Cargo.toml` selects optional Pi Linux Rust for the native worker's
+Build/Run actions and the coding agent's build/run tools. The worker sends
+a fresh source snapshot over A314 to Cargo, returns actual output and marks
+failed or cancelled jobs accordingly. `.rs`, `.toml` and root `Cargo.lock`
+are supported editable sources. The existing read-only capability and
+successful-build-before-agent-run requirements still apply.
+
+Use **Tools > Pi Rust** to create a template in a new task and check the
+toolchain. Binaries stay on the Pi; these tools do not cross-compile Rust
+for AmigaOS or execute it on ZZ9000. See [setup and bounds](a314.md).

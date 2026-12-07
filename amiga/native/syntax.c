@@ -1,4 +1,4 @@
-/* Languages: 0 plain text, 1 C, 2 Python, 3 ARexx. */
+/* Languages: 0 plain text, 1 C, 2 Python, 3 ARexx, 4 Rust. */
 #include "syntax.h"
 #include <ctype.h>
 #include <stdlib.h>
@@ -17,7 +17,8 @@ static int keyword(const char *s, size_t n, int language)
         "volatile", "while",  "_Bool",  NULL};
     static const char *python[]={"False","None","True","and","as","assert","async","await","break","class","continue","def","del","elif","else","except","finally","for","from","global","if","import","in","is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield",NULL};
     static const char *rexx[]={"address","arg","call","do","drop","else","end","exit","if","interpret","iterate","leave","nop","numeric","options","otherwise","parse","procedure","pull","push","queue","return","say","select","signal","then","trace","when",NULL};
-    const char **table=language==2?python:language==3?rexx:words;
+    static const char *rust[]={"as","async","await","break","const","continue","crate","dyn","else","enum","extern","false","fn","for","if","impl","in","let","loop","match","mod","move","mut","pub","ref","return","self","Self","static","struct","super","trait","true","type","unsafe","use","where","while",NULL};
+    const char **table=language==2?python:language==3?rexx:language==4?rust:words;
     int i;
     for (i = 0; table[i]; i++)
         if(strlen(table[i])==n) {
@@ -32,6 +33,7 @@ int syntax_language(const char *path)
     if(!ext)return 0;
     if(!strcmp(ext,".c") || !strcmp(ext,".h"))return 1;
     if(!strcmp(ext,".py"))return 2;
+    if(!strcmp(ext,".rs"))return 4;
     if(!strcmp(ext,".rexx") || !strcmp(ext,".rx"))return 3;
     return 0;
 }
@@ -81,7 +83,7 @@ char *syntax_colours(const char *text, int csyntax)
             while (*end && *end != '\n')
                 end++;
         }
-        else if (csyntax==1 && p[0] == '/' && p[1] == '/')
+        else if ((csyntax==1 || csyntax==4) && p[0] == '/' && p[1] == '/')
         {
             kind = 5;
             while (*end && *end != '\n')
@@ -95,6 +97,11 @@ char *syntax_colours(const char *text, int csyntax)
                 end++;
             if (*end)
                 end += 2;
+        }
+        else if (csyntax==4 && *p=='\'' && (isalpha((unsigned char)p[1]) || p[1]=='_') && p[2]!='\'')
+        {
+            /* A Rust lifetime is not a quoted string. */
+            while(word(*end))end++;
         }
         else if (*p == '"' || *p == '\'')
         {

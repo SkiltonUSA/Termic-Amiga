@@ -334,7 +334,7 @@ async def run_cli_job(bridge, job, executable, state):
             prompt = (job['instructions'] + '\nUse only the amiga MCP tools for the remote Amiga task. '
                       'If consult_agent is available, it can give a text-only second opinion without tools. '
                       'The host workspace is empty. Do not use local files, commands, browser, subagents or other tools. '
-                      'Write ASCII C89 or ARexx. Use run_arexx, run_python, or build then run_program when execution is requested.\n' + guidance + '\nUser task:\n' + job['prompt'])
+                      'Use ASCII C89/ARexx for Amiga projects; Cargo.toml selects Rust on Pi Linux through A314 with offline Cargo. Use run_arexx, run_python, or build then run_program when execution is requested.\n' + guidance + '\nUser task:\n' + job['prompt'])
             if provider == 'cursor':
                 prompt += ('\nAmiga tools return an operation_id immediately. Call await_operation with that ID '
                            'until completed or failed, then inspect the actual result. A running response is not '

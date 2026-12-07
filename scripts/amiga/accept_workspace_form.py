@@ -13,7 +13,7 @@ from bridge_client import AcceptanceRun, DEFAULT_BRIDGE, text
 from codex_relay import Bridge
 from pi_capture import retrieve
 
-PHASES = ('sidebar', 'overview', 'workspace', 'task', 'compact')
+PHASES = ('sidebar', 'overview', 'workspace', 'task', 'compact', 'rust', 'rust-compact')
 
 
 def workspace_stage(nonce):
@@ -50,7 +50,7 @@ async def main(args):
                     await bridge.call('amiga_push_file', {'local_path': str(path.resolve()), 'amiga_path': stage+'/'+name})
                     await bridge.verify_file(name, path.read_bytes())
                 launch = out/'launch'
-                launch.write_text('Stack 262144\n'+stage+'/WorkspaceFormCheck '+stage+'\n')
+                launch.write_text('Stack 262144\n'+stage+'/WorkspaceFormCheck '+stage+(' rust' if args.rust_only else '')+'\n')
                 await bridge.call('amiga_push_file', {'local_path': str(launch), 'amiga_path': stage+'/launch'})
                 await bridge.shell('\n'.join('Protect '+stage+'/'+name+' +e' for name in files))
                 print(await bridge.call('amiga_launch', {'command': 'Execute '+stage+'/launch'}), flush=True)
@@ -86,7 +86,7 @@ async def main(args):
                         await bridge.write('add-click.next', 'next')
                     print('Verified native Workspace add click', flush=True)
                 if phase in PHASES:
-                    title = 'Termic: Workspace test' if phase in ('sidebar', 'overview') else 'Termic: Workspace details'
+                    title = 'Termic: Workspace test' if phase in ('sidebar', 'overview') else 'Termic: Pi Rust' if phase.startswith('rust') else 'Termic: Workspace details'
                     if phase in expected and phase not in captured:
                         print('Capturing '+phase, flush=True)
                         await bridge.shell(stage+'/ChromeProbe front "'+title+'"')
@@ -118,14 +118,15 @@ async def main(args):
             else:
                 bridge.session.uncertain = True
                 raise TimeoutError('Workspace fixture did not finish; inspect before retrying')
-            assert captured == expected and (out/'cancel.done').exists(), 'Missing UI evidence'
+            assert captured == expected and (args.rust_only or (out/'cancel.done').exists()), 'Missing UI evidence'
             ports = await bridge.call('amiga_list_ports', {})
             assert 'TermicCLI.' not in ports and 'TermicCLIui.' not in ports, 'Console resources remain active'
-            run.passed = dict(creation=True, rename_description=True, model_persistence=True,
-                              url_validation=True, native_cancel=True, parent_selection=True, native_add=True,
-                              busy_refusal=True, save_failure=True, title_collision=True,
-                              disclosure=True, resize=True, shutdown=True,
+            run.passed = dict(resize=True, shutdown=True, rust_creation=True, rust_preservation=True,
                               screenshots=sorted(captured), stage=stage)
+            if not args.rust_only:
+                run.passed.update(creation=True, rename_description=True, model_persistence=True,
+                                  url_validation=True, native_cancel=True, parent_selection=True, native_add=True,
+                                  busy_refusal=True, save_failure=True, title_collision=True, disclosure=True)
             print('PASS line=0 closed=1', flush=True)
 
 
@@ -134,6 +135,10 @@ if __name__ == '__main__':
     for name in ('fixture', 'probe', 'output', 'pi-ssh-config'):
         parser.add_argument('--'+name, type=Path, required=True)
     parser.add_argument('--server', default=DEFAULT_BRIDGE)
+    parser.add_argument('--rust-only', action='store_true')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--capture', nargs='+', choices=PHASES, default=list(PHASES))
-    asyncio.run(main(parser.parse_args()))
+    args = parser.parse_args()
+    if args.rust_only and any(not phase.startswith('rust') for phase in args.capture):
+        parser.error('--rust-only requires --capture rust rust-compact')
+    asyncio.run(main(args))

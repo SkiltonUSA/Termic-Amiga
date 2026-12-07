@@ -81,6 +81,19 @@ class FakeBridge:
 
 
 class AsyncRelayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_bridge_honours_configured_transfer_timeout(self):
+        async def call(name, args):
+            return SimpleNamespace(content=[SimpleNamespace(text='uploaded')], isError=False)
+        deadlines=[]
+        async def wait(coro, timeout):
+            deadlines.append(timeout)
+            return await coro
+        bridge=relay.Bridge('http://localhost:55110/mcp')
+        bridge.session=SimpleNamespace(operation_timeout=180, call_tool=call)
+        with patch.object(relay.asyncio, 'wait_for', side_effect=wait):
+            self.assertEqual(await bridge.call('amiga_push_file', {}), 'uploaded')
+        self.assertEqual(deadlines, [185])
+
     async def test_mailbox_order_and_stop(self):
         bridge = FakeBridge(); box = relay.Mailbox(bridge, job())
         await asyncio.gather(box.send('ping'), box.send('text', text='Fixture'))

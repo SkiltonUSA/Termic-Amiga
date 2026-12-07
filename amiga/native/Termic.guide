@@ -11,6 +11,7 @@ Native MUI development workspace for AmigaOS 3.2 / 68020+.
   @{"Source editor" LINK Editor}
   @{"Build and run" LINK Build}
   @{"AmigaDOS commands" LINK Shell}
+  @{"Pi Rust" LINK PiRust}
   @{"Git review" LINK Git}
   @{"Cloud agent" LINK Agent}
   @{"Preferences" LINK Prefs}
@@ -1021,6 +1022,8 @@ Check GitHub login makes a read-only authenticated request from the Pi.
 Account details and credentials are not copied into activity logs.
 Pi status only checks installed tools; it does not prove GitHub login works.
 
+@{"Pi Rust projects" LINK PiRust} describes optional Rust builds on the Pi.
+
 Tools > Pi console opens an interactive Linux shell via A314. No separate
 terminal package is needed. Type exit to close it. Enter any sudo password
 in this console; do not paste it into agent instructions or chat.
@@ -1044,9 +1047,49 @@ TF4060 ROMs, Execute TF4060:Portable_PI0 mounts the share for this boot.
 Pi setup instructions and scripts are under Program/Tools/Pi in new packages.
 Stop waits for a Pi receipt. Reconnect A314 or recover the Pi worker if the
 connection is lost. Claimed jobs are never automatically replayed.
-Pull-back, conflicts, alternate remotes and PR merging remain pending.
 
 @{"Git review" LINK Git}  @{"Task board" LINK TaskFlow}
+@ENDNODE
+
+@NODE PiRust "Rust on the Pi"
+@{b}Rust on the Pi over A314@{ub}
+
+Tools > Pi Rust opens Create, Check toolchain, Build, Test and Run.
+Create a new Workspace or task first, then Create Rust project in this task.
+This adds Cargo.toml and src/main.rs, including a small test. It refuses to
+replace an existing manifest or src drawer. Existing C files are preserved.
+Open src/main.rs in Files to edit and save it. Rust has lexical colours.
+
+Cargo.toml selects the Pi target for the ordinary Build and Run controls
+and the coding agent's build/run tools. Without it, Amiga builds are unchanged.
+Use Codex or Claude for Rust coding; Tiny remains the offline guide helper.
+Git source transfer includes .rs, .toml and Cargo.lock.
+
+The Pi worker must advertise Rust support. Check toolchain reports Cargo,
+rustc and the host CPU target, or explains that installation is missing.
+On an ARMv6 Pi, copy Program/Tools/Pi/install_rust.py to PI0: and launch it
+from the Pi console: python3 install_rust.py --receipt rust-install.json
+It installs pinned Rust 1.85.1, minimal profile, in the Pi user's private
+~/.local/share/termic-rust. No sudo or shell profile change is needed.
+A C linker must be installed, with at least 1.5 GiB free disk space.
+Installation compiles, runs and tests a small program before reporting success.
+It can take several minutes on a Pi Zero. Wait for its receipt.
+
+Build, Test and Run send a fresh snapshot to the Pi. One compiler job limits
+memory use. Sources stay on Amiga; the build cache and Linux binaries stay
+on Pi. These are NOT native Amiga executables or ZZ9000 ARM jobs.
+Cargo runs offline: standard-library projects work without network access.
+Additional crates must already be cached on the Pi. See docs/a314.md for
+Pi console environment setup and fetching dependencies with Cargo.
+
+Results appear in the amber Agent activity log. Stop cancels the Pi process
+group and waits for its receipt. A command has a 30-minute limit and no
+interactive input. Use Pi console for interactive Rust programs or REPLs.
+Disconnects retain ownership; reconnect A314 rather than replaying the job.
+Snapshot limits: 128 files, 32 KiB per file, 256 KiB total. Hidden Cargo
+configuration and unsupported/binary files are not transferred.
+
+@{"Pi and A314" LINK HostGit}  @{"Contents" LINK Main}
 @ENDNODE
 
 @NODE activitymonitor "Activity / Process Monitor"

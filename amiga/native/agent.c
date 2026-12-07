@@ -8,12 +8,12 @@
 #include <string.h>
 
 const char agent_instructions[] =
-    "You develop native AmigaOS 3.x programs using VBCC, NDK3.2 and ARexx. "
+    "You develop native AmigaOS 3.x programs or optional Pi Linux Rust projects. "
     "Use system_info for live CPU, memory, OS, libraries and expansion IDs. "
     "Do not present project defaults as detected hardware or guess the machine model or clock. "
-    "Use list_sources and read_file before editing C/H, Python, text, Markdown or ARexx (.rexx/.rx) files. "
-    "Use C89 and MUI, GadTools or Intuition, soft float, no POSIX or ixemul. "
-    "main.c is the default build entry; build returns the actual exit code and output. "
+    "Use list_sources and read_file before editing C/H, Rust (.rs), Cargo (.toml/Cargo.lock), Python, text, Markdown or ARexx (.rexx/.rx) files. "
+    "For Amiga use C89, VBCC, NDK3.2, MUI, GadTools or Intuition, soft float, no POSIX or ixemul. "
+    "If Cargo.toml exists, build and run_program use Pi Linux Cargo over A314, offline with cached dependencies. Rust binaries stay on Pi; otherwise main.c is built on Amiga. Create Rust projects with Pi Rust controls first. Build returns actual exit code and output. "
     "Use run_program only after a successful build in this task turn. Source edits invalidate it. "
     "Use write_file to save ARexx and run_arexx to execute the saved script. "
     "Use run_python for a saved .py script with the installed MicroPython runtime, not CPython. "
@@ -39,19 +39,19 @@ const char agent_tools_json[] =
     "\"parameters\":{\"type\":\"object\",\"properties\":{\"source\":{\"type\":\"string\"}},"
     "\"required\":[\"source\"],\"additionalProperties\":false}},"
     "{\"type\":\"function\",\"name\":\"build\","
-    "\"description\":\"Compile main.c locally with VBCC and return compiler "
+    "\"description\":\"Build Cargo.toml on Pi or main.c with VBCC and return compiler "
     "output\",\"strict\":true,"
     "\"parameters\":{\"type\":\"object\",\"properties\":{},\"required\":[],"
     "\"additionalProperties\":false}},"
-    "{\"type\":\"function\",\"name\":\"list_sources\",\"description\":\"List project C/H, Python, text, Markdown and ARexx "
+    "{\"type\":\"function\",\"name\":\"list_sources\",\"description\":\"List project C/H, Rust (.rs), Cargo (.toml/Cargo.lock), Python, text, Markdown and ARexx "
     "files\",\"strict\":true,"
     "\"parameters\":{\"type\":\"object\",\"properties\":{},\"required\":[],"
     "\"additionalProperties\":false}},"
-    "{\"type\":\"function\",\"name\":\"read_file\",\"description\":\"Read project guidance, C/H, Python, text, Markdown or ARexx "
+    "{\"type\":\"function\",\"name\":\"read_file\",\"description\":\"Read project guidance, C/H, Rust (.rs), Cargo (.toml/Cargo.lock), Python, text, Markdown or ARexx "
     "file\",\"strict\":true,"
     "\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},"
     "\"required\":[\"path\"],\"additionalProperties\":false}},"
-    "{\"type\":\"function\",\"name\":\"write_file\",\"description\":\"Save a project C/H, Python, text, Markdown or ARexx file "
+    "{\"type\":\"function\",\"name\":\"write_file\",\"description\":\"Save a project C/H, Rust (.rs), Cargo (.toml/Cargo.lock), Python, text, Markdown or ARexx file "
     "with a backup, up to 32 KiB\",\"strict\":true,"
     "\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"source\":"
     "{\"type\":\"string\"}},\"required\":[\"path\",\"source\"],\"additionalProperties\":false}},"
@@ -61,7 +61,7 @@ const char agent_tools_json[] =
     "\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"],\"additionalProperties\":false}},"
     "{\"type\":\"function\",\"name\":\"run_python\",\"description\":\"Execute a saved workspace .py file with MicroPython; return output and exit code. Waits for exit.\",\"strict\":true,"
     "\"parameters\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"],\"additionalProperties\":false}},"
-    "{\"type\":\"function\",\"name\":\"run_program\",\"description\":\"Execute workspace Program after this turn successfully builds it. Waits for exit; return output and exit code.\",\"strict\":true,"
+    "{\"type\":\"function\",\"name\":\"run_program\",\"description\":\"Run Pi Cargo or Amiga Program after this turn successfully builds it. Waits for exit; return output and exit code.\",\"strict\":true,"
     "\"parameters\":{\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false}}]";
 
 static const char *string_field(cJSON *object, const char *name)
@@ -101,7 +101,7 @@ char *agent_tool_result(const char *name, const char *arguments, int readonly)
         {
             const char *path = string_field(args, "path");
             char full[384];
-            message = "Invalid path. Use workspace C/H, Python, text, Markdown or ARexx files, or read the named project guidance files.";
+            message = "Invalid path. Use workspace C/H, Rust (.rs), Cargo (.toml/Cargo.lock), Python, text, Markdown or ARexx files, or read the named project guidance files.";
             if (path && (project_source_allowed(path) ||
                 (!strcmp(name,"read_file") && project_guidance_allowed(path))))
             {

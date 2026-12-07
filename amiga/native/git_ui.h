@@ -1,8 +1,10 @@
-enum {GT_CLOSE=5501,GT_LIST,GT_BRANCH,GT_CHECKOUT,GT_STATUS,GT_SYNC,GT_PR,GT_DIFF,GT_FETCH,GT_MERGE,GT_ABORT,GT_REMOTES,GT_PI,PI_CLOSE,PI_STATUS,PI_INDEX,PI_SEARCH,PI_DOWNLOAD,PI_EXTRACT,PI_GITHUB,PI_CONSOLE,GT_PULL,GT_PUSH,GT_MERGE_PR,GT_UPSTREAM};
+enum {GT_CLOSE=5501,GT_LIST,GT_BRANCH,GT_CHECKOUT,GT_STATUS,GT_SYNC,GT_PR,GT_DIFF,GT_FETCH,GT_MERGE,GT_ABORT,GT_REMOTES,GT_PI,PI_CLOSE,PI_STATUS,PI_INDEX,PI_SEARCH,PI_DOWNLOAD,PI_EXTRACT,PI_GITHUB,PI_CONSOLE,GT_PULL,GT_PUSH,GT_MERGE_PR,GT_UPSTREAM,PR_OPEN,PR_CREATE,PR_STATUS,PR_BUILD,PR_TEST,PR_RUN,PR_CLOSE};
 static Object *git_window,*git_branch,*git_repo,*git_upstream,*git_base,*git_title,*git_body,*git_note;
 static char git_root[PATH_SIZE];
 static int pi_build_window(void);
 static void pi_event(ULONG id);
+static int rust_build_window(void);
+static void rust_event(ULONG id);
 static int git_build_window(void)
 {
     git_window=ResponsiveWindowObject,MUIA_Window_Title,"Termic: Git branches and worktrees",
@@ -28,6 +30,7 @@ static int git_build_window(void)
 static void git_event(ULONG id)
 {
     char path[PATH_SIZE],*text,*body;const char *branch;cJSON *config,*field;
+    if(id>=PR_OPEN && id<=PR_CLOSE){rust_event(id);return;}
     if(id>=GT_PI && id<=PI_CONSOLE){pi_event(id);return;}
     if(id==GT_OPEN) {
         if(!save_current())return;strcpy(git_root,current);join(path,current,".host-git.json");
@@ -94,7 +97,7 @@ static int pi_build_window(void)
         WindowContents,VGroup,
         Child,label("Jobs run on the Pi. Results appear in this task's activity."),
         Child,HGroup,Child,button("Pi status",PI_STATUS),Child,button("Index task",PI_INDEX),Child,button("Pi console",PI_CONSOLE),End,
-        Child,button("Check GitHub login",PI_GITHUB),
+        Child,HGroup,Child,button("Check GitHub login",PI_GITHUB),Child,button("Pi Rust...",PR_OPEN),End,
         Child,ColGroup(2),Child,label("Search Pi snapshot"),Child,pi_query=entry(257),End,
         Child,button("Search",PI_SEARCH),
         Child,ColGroup(2),Child,label("HTTPS download URL"),Child,pi_url=entry(2049),
@@ -104,7 +107,7 @@ static int pi_build_window(void)
         Child,HGroup,Child,button("Download",PI_DOWNLOAD),Child,button("Extract",PI_EXTRACT),
         Child,button("Close",PI_CLOSE),End,Child,RectangleObject,End,End,End;
     if(!pi_window)return 0;DoMethod(app,OM_ADDMEMBER,pi_window);
-    notify(pi_window,MUIA_Window_CloseRequest,TRUE,PI_CLOSE);return 1;
+    notify(pi_window,MUIA_Window_CloseRequest,TRUE,PI_CLOSE);return rust_build_window();
 }
 static void pi_event(ULONG id)
 {
@@ -140,3 +143,5 @@ static void pi_event(ULONG id)
     if(save_text(path,text,8192)){set(pi_window,MUIA_Window_Open,FALSE);launch("--pi-job",0);}
     free(text);
 }
+
+#include "rust_ui.h"

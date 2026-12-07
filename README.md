@@ -19,7 +19,7 @@ AI agents and task tracking in one application.
   effort selection, image attachments, hooks, conversation forks and second opinions.
   Parallel tasks can race, stopping siblings after the first success.
 - **Offline tools:** Tiny for guide answers and small edits; bundled MicroPython.
-  Optional Pi Python 3 provides full Python through A314.
+  Optional Pi Python 3 and Rust/Cargo run through A314.
 - **Pi integration:** Git/GitHub, source synchronisation with conflict checks,
   search/indexing, and gateway discovery with authenticated pairing and revocation.
 - **Native tools:** integrated processor monitoring, profile/prompt presets,
@@ -28,6 +28,28 @@ AI agents and task tracking in one application.
 These describe the **current development build**. The published **0.2.5 Beta**
 archives predate some additions. See [implementation and test status](docs/implementation-status.md)
 for availability and remaining checks. ZZ9000 ARM computation is deferred.
+
+## Languages and AI models
+
+| Language | Runs on |
+| --- | --- |
+| C (C89), ARexx and AmigaDOS Shell | Amiga |
+| Python via bundled MicroPython | Amiga |
+| Full Python 3 | Optional Pi over A314 |
+| Rust with Cargo | Optional Pi over A314; Linux executables |
+
+| Model / provider | Connection |
+| --- | --- |
+| Tiny 2.1 | Bundled offline model for guide answers and small edits |
+| Codex | Mac/Windows proxy; account-supported model IDs |
+| Claude | Mac/Windows proxy; account-supported model IDs |
+| Cursor | Mac/Windows proxy; models supported by its installed CLI |
+| OpenAI Responses API models | Direct API profile with a configurable model ID and API key |
+
+Choose the agent and model in Settings. Available models and reasoning effort
+depend on the provider, installed CLI and account. Markdown, text and Cargo
+manifests are also editable. Rust support is a development candidate; see
+[validation status](docs/implementation-status.md).
 
 ## Downloads and setup
 

@@ -40,6 +40,9 @@ int main(void)
     assert(v && strstr(v,"\033P[FF7B8B]def") && strstr(v,"\033P[A6AFBD]# comment") && strstr(v,"\033P[FF7B8B]True"));free(v);
     v=syntax_colours("SAY 'hello'\nexit 0\n",3);
     assert(v && strstr(v,"\033P[FF7B8B]SAY") && strstr(v,"\033P[FF7B8B]exit"));free(v);
+    assert(syntax_language("src/main.rs")==4);
+    v=syntax_colours("fn name() -> &'static str { return \"hello\"; } // note\n",4);
+    assert(v && strstr(v,"\033P[FF7B8B]fn") && strstr(v,"\033P[FF7B8B]return") && strstr(v,"\033P[A6AFBD]// note"));free(v);
     s = malloc(32770);
     memset(s, ';', 32768);
     s[32768] = 0;

@@ -115,7 +115,7 @@ def main():
         shutil.copytree(SOURCE / "Examples", program / "Examples")
         shutil.copytree(SOURCE / "Prompts", program / "Prompts")
         (program / "Tools/Pi").mkdir(parents=True)
-        for name in ("worker.py", "install.py", "setup_repository.py", "install_github_cli.py"):
+        for name in ("worker.py", "install.py", "setup_repository.py", "install_github_cli.py", "install_rust.py"):
             shutil.copyfile(ROOT / "scripts/pi" / name, program / "Tools/Pi" / name)
         # IconX supplies the console and owns its lifetime; omit NewShell's EndCLI.
         (program / "Tools/Pi/Terminal").write_text((SOURCE / "PiConsole").read_text().replace("EndCLI\n", ""))

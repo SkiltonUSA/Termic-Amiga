@@ -523,3 +523,16 @@ second opinions. Advice receives supplied text only, no files or tools; two
 consultations per turn, three minutes each. Start a new Codex session after
 enabling advice for an older conversation. Hooks are inactive for read-only
 profiles; Stop skips the after-hook. See the Guide for limits and recovery.
+
+Pi Rust development target
+--------------------------
+Tools > Pi Rust provides Create, Check toolchain, Build, Test and Run.
+Create a new task first; existing Cargo.toml or src directories are preserved.
+A root Cargo.toml selects Pi Linux Cargo for ordinary Build/Run and agent tools.
+.rs files have lexical colours. Sources remain editable on the Amiga.
+Install Tools/Pi/install_rust.py on the ARMv6 Pi as its login user, using
+python3 install_rust.py --receipt rust-install.json. This installs pinned
+minimal Rust privately, without sudo or changing shell profiles.
+Builds use one job and offline cached dependencies; outputs are Pi Linux
+binaries, not Amiga executables. Stop waits for the Pi to stop its process group.
+See the Guide's Pi Rust page and docs/a314.md for setup and limits.

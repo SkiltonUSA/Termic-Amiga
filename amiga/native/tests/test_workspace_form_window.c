@@ -28,6 +28,7 @@ static void pump(void)
  for(i=0;i<3;i++) {
   while((id=DoMethod(app,MUIM_Application_NewInput,&signals))!=0) {
    if(id==NAV_SELECT || id==NAV_TOGGLE || (id>=NAV_FILTER && id<=NAV_DELETE_CANCEL))navigation_event(id);
+   else if(id>=GT_OPEN && id<=PR_CLOSE)git_event(id);
    else if(id>=WF_OPEN && id<=WF_CLOSE)workspace_form_event(id);
    else workspace_event(id);
   }
@@ -127,9 +128,9 @@ static int add_task_pointer(const char *parent)
 }
 int main(int argc,char **argv)
 {
- char path[PATH_SIZE],template_path[PATH_SIZE],report[128],*raw,created[PATH_SIZE],child[PATH_SIZE];
+ char path[PATH_SIZE],template_path[PATH_SIZE],report[128],*raw,created[PATH_SIZE],child[PATH_SIZE],preserved_c[128];
  struct Window *window,*dialog;int i,before;
- if(argc!=2 || !strstr(argv[1],"/Acceptance/") || strlen(argv[1])>250)return 20;
+ if((argc!=2 && argc!=3) || !strstr(argv[1],"/Acceptance/") || strlen(argv[1])>250)return 20;
  strcpy(project_root,argv[1]);((struct Process *)FindTask(NULL))->pr_WindowPtr=(APTR)-1;
  join(template_path,project_root,".template");template_project=template_path;
  CHECK(seed(template_path,"Template","/* New workspace */\n"));
@@ -143,6 +144,7 @@ int main(int argc,char **argv)
  set(win,MUIA_Window_Title,"Termic: Workspace test");CHECK(workspace_open_initial());pump();
  window=(struct Window *)value(win,MUIA_Window_Window);CHECK(window);resize_window(window,1024,700);
  load_projects();strcpy(project,alpha);load_tasks();pump();navigation_expand(beta,1);navigation_rebuild();pump();
+ if(argc==3 && !strcmp(argv[2],"rust")){strcpy(current,alpha);set(source,MUIA_TextEditor_Contents,"/* New workspace */");goto rust_checks;}
  CHECK(!projectname && !taskname);CHECK(row_contains(alpha,0,"< \33bHello Amiga\33n [+]"));
  CHECK(row_contains(atask,2,"      Review changes"));
  CHECK(!row_contains(atask,2,"[Ready]") && !row_contains(alpha,1,"[Ready]"));
@@ -231,6 +233,27 @@ int main(int argc,char **argv)
  /* Title collisions get their own drawer. */
  action(WF_OPEN);set(workspace_form_title,MUIA_String_Contents,"New utility");press(workspace_form_ok);
  CHECK(strcmp(current,created) && strstr(current,"/new-utility-2"));
+rust_checks:
+ /* Optional Pi Rust: create without replacing C, refuse existing/busy targets. */
+ action(PR_OPEN);CHECK(value(rust_window,MUIA_Window_Open));
+ dialog=(struct Window *)value(rust_window,MUIA_Window_Window);CHECK(dialog);
+ snprintf(report,sizeof(report),"width=%d height=%d min=%d max=%d",dialog->Width,dialog->Height,dialog->MinWidth,dialog->MaxWidth);
+ join(path,project_root,"rust-size.txt");save_text(path,report,128);
+ CHECK(frame("rust"));CHECK(dialog->Width>=440);
+ join(path,current,"main.c");raw=read_text(path,128);CHECK(raw && *raw);strcpy(preserved_c,raw);free(raw);
+ fail_save=1;press(rust_create);fail_save=0;
+ CHECK(!file_has(current,"Cargo.toml","[package]"));
+ press(rust_create);CHECK(file_has(current,"Cargo.toml","termic_app"));
+ CHECK(file_has(current,"src/main.rs","Hello from Termic"));CHECK(file_has(current,"main.c",preserved_c));
+ join(path,current,"src/main.rs");CHECK(save_text(path,"fn main() {} // preserved",1024));
+ press(rust_create);CHECK(file_has(current,"src/main.rs","preserved"));
+ CHECK(strstr((char *)value(rust_note,MUIA_Text_Contents),"no files replaced"));
+ join(path,current,".queued");CHECK(save_text(path,"1",8));press(rust_status);
+ CHECK(value(rust_window,MUIA_Window_Open));CHECK(strstr((char *)value(rust_note,MUIA_Text_Contents),"idle task"));CHECK(DeleteFile(path));
+ dialog=(struct Window *)value(rust_window,MUIA_Window_Window);CHECK(dialog);
+ ChangeWindowBox(dialog,0,20,340,280);pump();ChangeWindowBox(dialog,0,20,340,280);pump();
+ CHECK(dialog->Width==340 && dialog->Height<=280);CHECK(frame("rust-compact"));action(PR_CLOSE);
+ if(argc==3)goto finish;
  workspace_select(UI_NAVIGATION);pump();resize_window(window,340,280);CHECK(window->Width<=340 && window->Height<=280);
  CHECK(_mheight(navigation)>30 && _mbottom(project_actions)<window->Height-window->BorderBottom);
  action(WF_OPEN);dialog=(struct Window *)value(workspace_form_window,MUIA_Window_Window);CHECK(dialog);

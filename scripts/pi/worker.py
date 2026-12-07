@@ -81,7 +81,7 @@ def sources(value):
             raise ValueError('Path cannot be safely edited on the Amiga')
         if path.name.lower() in ('agents.md', 'claude.md'):
             raise ValueError('Workspace instructions are managed separately')
-        if path.suffix not in ('.c', '.h', '.py', '.rx', '.rexx', '.txt', '.md'):
+        if path.suffix not in ('.c', '.h', '.py', '.rx', '.rexx', '.txt', '.md', '.rs', '.toml') and name != 'Cargo.lock':
             raise ValueError('Unsupported source file')
         if path.name.lower() in ('task.txt', 'state.txt', 'name.txt', 'command.txt', 'commit.txt',
                                   'branch.txt', 'build-command.txt', 'session.txt', 'transcript.txt', 'last-prompt.txt') or path.name.lower().startswith(('session-', 'usage-')):
@@ -112,7 +112,8 @@ def request(value):
     action, options = value['action'], value['options']
     required = {'status': set(), 'github-check': set(), 'index': set(), 'search': {'query'},
                 'download': {'url', 'sha256', 'name'}, 'extract': {'name'},
-                'git': {'action', 'repository', 'branch', 'base', 'title', 'body'}}
+                'git': {'action', 'repository', 'branch', 'base', 'title', 'body'},
+                'rust': {'operation'}}
     if action not in required or not isinstance(options, dict) or set(options) - ({'upstream'} if action == 'git' else set()) != required[action]:
         raise ValueError('Unsupported action or options')
     sources(value['files'])
@@ -122,8 +123,13 @@ def request(value):
         if action != 'git':
             raise ValueError('Only Git accepts a baseline')
         decode_snapshot(value['baseline'])
-    if action not in ('index', 'git') and value['files']:
+    if action not in ('index', 'git', 'rust') and value['files']:
         raise ValueError('This operation does not accept source files')
+    if action == 'rust':
+        if options['operation'] not in ('status', 'build', 'test', 'run'):
+            raise ValueError('Unsupported Rust operation')
+        if options['operation'] == 'status' and value['files']:
+            raise ValueError('Rust status does not accept sources')
     if action == 'git':
         if options['action'] not in GIT_ACTIONS:
             raise ValueError('Unsupported Git operation')
@@ -200,7 +206,7 @@ class Worker:
     def heartbeat(self):
         if time.monotonic() - self.last_heartbeat >= 2:
             atomic(self.jobs / 'ready.json', {'protocol': 1, 'backend': 'a314-pi', 'slots': 1,
-                   'job': self.job, 'time': int(time.time()), 'git_transfer': 1})
+                   'job': self.job, 'time': int(time.time()), 'git_transfer': 1, 'rust': 1})
             self.last_heartbeat = time.monotonic()
 
     def check(self):
@@ -208,21 +214,33 @@ class Worker:
         if self.stopping or (self.job and (self.jobs / (self.job + '.cancel')).exists()):
             raise Cancelled('Stopped on the Pi; child processes have exited')
 
-    def command(self, args, cwd=None):
+    def command(self, args, cwd=None, environment=None, timeout=180, progress=False):
         self.check()
         env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GH_PROMPT_DISABLED='1', GIT_PAGER='cat')
+        if environment:
+            env.update(environment)
         # Temporary output avoids pipe deadlocks and unbounded RAM use on Pi Zero.
         with tempfile.TemporaryFile() as output:
             proc = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                     stdout=output, stderr=output, start_new_session=True)
             try:
-                deadline = time.monotonic() + 180
+                deadline = time.monotonic() + timeout
+                offset, published = 0, 0
                 while proc.poll() is None:
                     self.check()
                     if time.monotonic() >= deadline:
-                        raise TimeoutError('Pi command exceeded 180 seconds')
+                        raise TimeoutError('Pi command exceeded %d seconds' % timeout)
                     if output.tell() > MAX_REQUEST:
                         raise ValueError('Pi command output exceeded limit')
+                    if progress and self.job and time.monotonic() - published >= 2:
+                        # pread does not move the child's shared file offset.
+                        data = os.pread(output.fileno(), 8192, offset)
+                        if data:
+                            atomic(self.jobs / (self.job + '.prog'), {
+                                'protocol': 1, 'id': self.job, 'start': offset,
+                                'end': offset + len(data), 'text': data.decode('utf8', 'replace')})
+                            offset += len(data)
+                        published = time.monotonic()
                     time.sleep(.1)
             except BaseException:
                 if proc.poll() is None:
@@ -247,6 +265,41 @@ class Worker:
         root = self.state / 'projects' / key
         root.mkdir(parents=True, exist_ok=True)
         return root
+
+    def rust(self, root, operation, files):
+        home = Path.home() / '.local/share/termic-rust'
+        cargo = home / 'cargo/bin/cargo'
+        if not cargo.is_file():
+            raise ValueError('Pi Rust is not installed. Run scripts/pi/install_rust.py on the Pi as its login user.')
+        env = {'CARGO_HOME': str(home / 'cargo'), 'RUSTUP_HOME': str(home / 'rustup'),
+               'RUSTUP_TOOLCHAIN': '1.85.1', 'CARGO_BUILD_JOBS': '1',
+               'CARGO_PROFILE_DEV_DEBUG': '0', 'CARGO_PROFILE_TEST_DEBUG': '0',
+               'CARGO_INCREMENTAL': '0', 'CARGO_TERM_COLOR': 'never',
+               'PATH': str(cargo.parent) + os.pathsep + os.environ.get('PATH', '')}
+        if operation == 'status':
+            self.command([str(cargo.parent / 'rustc'), '--print', 'cfg'], environment=env)
+            return self.command([str(cargo), '--version'], environment=env) + self.command(
+                [str(cargo.parent / 'rustc'), '-vV'], environment=env)
+        if 'Cargo.toml' not in files:
+            raise ValueError('Create or import a Rust project with Cargo.toml first')
+        # A complete fresh snapshot avoids stale/deleted modules and cannot
+        # overwrite a Git checkout. Only Cargo's build cache persists.
+        rust = root / 'rust'
+        rust.mkdir(exist_ok=True)
+        cache = rust / 'target'
+        if cache.is_symlink():
+            raise ValueError('Rust build cache must not be a symbolic link')
+        env['CARGO_TARGET_DIR'] = str(cache)
+        with tempfile.TemporaryDirectory(prefix='source-', dir=str(rust)) as temp:
+            source = Path(temp)
+            for name, data in files.items():
+                path = inside(source, name)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(data, encoding='utf8')
+            # CLI/REPL use belongs in Pi console; queued jobs have no stdin.
+            result = self.command([str(cargo), operation, '--offline', '-j', '1'],
+                                  cwd=source, environment=env, timeout=1800, progress=True)
+        return 'Pi Rust %s completed (Pi Linux, not an Amiga executable).\n%s' % (operation, result)
 
     def github_check(self, repository=None):
         if not shutil.which('gh'):
@@ -571,6 +624,8 @@ class Worker:
                 'available' if shutil.which('gh') else 'missing')
         if action == 'github-check':
             return self.github_check()
+        if action == 'rust':
+            return self.rust(root, options['operation'], value['files'])
         if action == 'git':
             return self.git(root, options, value['files'], value.get('baseline'))
         if action == 'index':
