@@ -10,7 +10,7 @@ import tempfile
 from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
-from bridge_client import ClientSession, DEFAULT_BRIDGE, capture_png, reservation_directory
+from bridge_client import ClientSession, DEFAULT_BRIDGE, capture_png, reservation_directory, failed_tool_reply
 
 
 class ReservationDirectoryTests(unittest.TestCase):
@@ -65,6 +65,24 @@ class Backend:
         return reply('ok')
 
 
+class ToolReplyTests(unittest.TestCase):
+    def test_transport_error_markers_share_one_policy(self):
+        for body in ('ERROR: failed', 'Error: failed', '[ERROR] failed',
+                     'ERR|READFILE|failed', 'Timeout waiting for reply',
+                     '[STILL RUNNING] command', 'Cannot read remote file',
+                     '[OK]\nError: script failed'):
+            with self.subTest(body=body):
+                self.assertTrue(failed_tool_reply(reply(body)))
+        self.assertTrue(failed_tool_reply(reply('opaque failure', error=True)))
+
+    def test_file_contents_are_not_transport_errors(self):
+        from test_bridge_mailbox import dump
+        for body in ('[STILL RUNNING]', 'ERROR:', 'Error:', 'Timeout', 'ERR|'):
+            with self.subTest(body=body):
+                self.assertFalse(failed_tool_reply(reply(dump(body.encode(), 0))))
+        self.assertFalse(failed_tool_reply(reply('Task output mentions [STILL RUNNING] as text')))
+
+
 class ReservationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -93,6 +111,30 @@ class ReservationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(names.count('amiga_bridge_reserve'), 1)
         self.assertEqual(names[-1], 'amiga_bridge_release')
         self.assertFalse(self.path.exists())
+
+    async def test_plain_exit_checks_idle_once(self):
+        async with self.session() as session:
+            await session.initialize()
+            await session.call_tool('amiga_write_file', {})
+        self.assertEqual([name for name, _ in self.backend.calls], [
+            'amiga_bridge_reserve', 'amiga_write_file',
+            'amiga_bridge_status', 'amiga_list_ports', 'amiga_bridge_release'])
+        self.assertFalse(self.path.exists())
+
+    async def test_reading_error_markers_does_not_strand_reservation(self):
+        from test_bridge_mailbox import dump
+        original = self.backend.call_tool
+        async def read(name, args=None, **kwargs):
+            if name == 'amiga_read_file':
+                return reply(dump(b'[STILL RUNNING]', 0))
+            return await original(name, args, **kwargs)
+        self.backend.call_tool = read
+        async with self.session() as session:
+            await session.initialize()
+            await session.call_tool('amiga_write_file', {})
+            await session.call_tool('amiga_read_file', {'path': 'T:fixture'})
+        self.assertFalse(self.path.exists())
+        self.assertIsNone(self.backend.state['reservation'])
 
     async def test_uncertain_exit_retains_and_next_session_resumes(self):
         session = self.session()

@@ -47,7 +47,10 @@ def text(result):
 
 def failed_tool_reply(result):
     body = text(result).lstrip()
-    return result.isError or body.startswith(('ERROR:', 'ERR|', 'Timeout')) or '[STILL RUNNING]' in body
+    # Legacy DevBench failures are status lines, not substrings of file data.
+    errors = ('[ERROR]', 'ERROR:', 'Error:', '[STILL RUNNING]', 'Cannot read remote file')
+    return (result.isError or body.startswith(('ERR|', 'Timeout'))
+            or any(line.startswith(errors) for line in body.splitlines()))
 
 
 class FileLease:
@@ -198,14 +201,16 @@ class ClientSession:
         return False
 
     async def _finish(self):
+        if self.cleanup is None:
+            await self.release_if_idle()
+            return
         state = await self.control('amiga_bridge_status', {})
         if not state.get('enabled') or state.get('active') or state.get('queued'):
             return
         ports = await self._request('amiga_list_ports', {})
         if failed_tool_reply(ports) or 'TermicJob.' in text(ports):
             return
-        if self.cleanup:
-            await self.cleanup()
+        await self.cleanup()
         for _ in range(12):
             if await self.release_if_idle():
                 return

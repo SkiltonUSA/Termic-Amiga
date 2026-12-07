@@ -19,6 +19,7 @@ import time
 import unicodedata
 import zlib
 from host_process import executable_command, process_options
+from bridge_client import failed_tool_reply, text as reply_text
 
 ID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{4}\Z')
 THREAD = re.compile(r'[0-9a-fA-F-]{1,64}\Z')
@@ -192,12 +193,9 @@ class Bridge:
         # Let the reservation client enforce its configured deadline first.
         # A shorter outer timeout used to abandon valid large A314 uploads.
         r = await asyncio.wait_for(self.session.call_tool(name, args), self.session.operation_timeout + 5)
-        text = '\n'.join(getattr(c, 'text', '') for c in r.content)
-        errors = ('[ERROR]', 'ERROR:', 'Error:', '[STILL RUNNING]', 'Cannot read remote file')
-        # Hex-dump ASCII columns may contain error text from the task itself.
-        if r.isError or any(line.startswith(errors) for line in text.splitlines()):
+        if failed_tool_reply(r):
             raise ConnectionError('Amiga bridge operation failed: ' + name)
-        return text
+        return reply_text(r)
 
     async def shell(self, script):
         return await self.call('amiga_run_script', {'script': 'FailAt 10\n' + script, 'timeout': 10})
