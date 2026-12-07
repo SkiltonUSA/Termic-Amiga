@@ -1,10 +1,13 @@
 """Written Qt pairing flow against real OAuth routes and synthetic owner records."""
 import asyncio
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import time
+from unittest.mock import patch
+from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).parents[1]/'amiga'))
 sys.path.insert(0,str(Path(__file__).parents[1]/'pi'))
 from PySide6.QtWidgets import QApplication
@@ -20,6 +23,25 @@ from pair_pi import pair
 from gateway_dialog import GatewayDialog
 
 
+def owner_store(directory):
+    # The production owner database lives on the Linux Pi. Windows exercises
+    # the real OAuth/SQL backend and client GUI, with POSIX ownership modelled
+    # only for this synthetic backend's construction. Pi permission enforcement
+    # remains unchanged and has its own POSIX tests.
+    if os.name != 'nt':
+        return AccessStore(directory)
+    class OwnerPath(type(Path())):
+        def stat(self, *args, **kwargs):
+            fields = list(super().stat(*args, **kwargs))
+            fields[0] &= ~0o077
+            fields[4] = 0
+            return os.stat_result(fields)
+    posix = SimpleNamespace(**vars(os))
+    posix.getuid = lambda: 0
+    with patch('mcp_access.Path', OwnerPath), patch('mcp_access.os', posix):
+        return AccessStore(directory)
+
+
 def main(output):
     output.mkdir(parents=True,exist_ok=True)
     app=QApplication.instance() or QApplication([])
@@ -31,7 +53,7 @@ def main(output):
             QTest.qWait(10)
         app.processEvents()
     with tempfile.TemporaryDirectory() as tmp:
-        root=Path(tmp);store=AccessStore(root/'owner');destination=root/'computer-access.json'
+        root=Path(tmp);store=owner_store(root/'owner');destination=root/'computer-access.json'
         async def mcp(request):return JSONResponse({'jsonrpc':'2.0','id':1,'result':{}})
         backend=protect_gateway(Starlette(routes=[Route('/mcp',mcp,methods=['POST'])]),store)
         row={'id':'a'*32,'name':'Fixture Amiga','tail':'100.64.0.10','addresses':['192.0.2.10'],'source':'LAN'}
