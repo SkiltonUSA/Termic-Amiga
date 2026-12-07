@@ -112,6 +112,64 @@ class ReservationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(names[-1], 'amiga_bridge_release')
         self.assertFalse(self.path.exists())
 
+    async def test_recovered_checksum_error_does_not_strand_reservation(self):
+        from codex_relay import Bridge
+        original = self.backend.call_tool
+        replies = iter(('Error: T:fixture-unrelated-reader',
+                        'File: Termic:Relay/message\nCRC32: 352441C2\nSize: 3 bytes'))
+        async def checksum(name, args=None, **kwargs):
+            result = await original(name, args, **kwargs)
+            return reply(next(replies)) if name == 'amiga_checksum' else result
+        self.backend.call_tool = checksum
+        async with self.session() as session:
+            await session.initialize()
+            await session.call_tool('amiga_write_file', {})
+            bridge = Bridge(DEFAULT_BRIDGE)
+            bridge.session = session
+            await bridge.verify_file('message', b'abc')
+        self.assertFalse(self.path.exists())
+        self.assertFalse(session.uncertain)
+        self.assertEqual([name for name, _ in self.backend.calls].count('amiga_checksum'), 2)
+
+    async def test_queued_call_waits_for_session_before_starting_deadline(self):
+        from codex_relay import Bridge
+        async with self.session() as session:
+            await session.initialize()
+            session.operation_timeout = .02
+            bridge = Bridge(DEFAULT_BRIDGE)
+            bridge.session = session
+            await session.lock.acquire()
+            task = asyncio.create_task(bridge.call('amiga_ping', {}))
+            try:
+                # A prior transfer may occupy the session longer than this
+                # request's operation budget plus the former outer margin.
+                await asyncio.sleep(5.1)
+                self.assertEqual(self.backend.calls, [])
+                session.lock.release()
+                self.assertEqual(await task, 'ok')
+            finally:
+                if session.lock.locked():
+                    session.lock.release()
+                await asyncio.gather(task, return_exceptions=True)
+
+    async def test_bridge_still_times_out_an_inflight_request_once(self):
+        from codex_relay import Bridge
+        original = self.backend.call_tool
+        async def blocked(name, args=None, **kwargs):
+            await original(name, args, **kwargs)
+            await asyncio.Event().wait()
+        self.backend.call_tool = blocked
+        with self.assertRaises(TimeoutError):
+            async with self.session() as session:
+                await session.initialize()
+                session.operation_timeout = .01
+                bridge = Bridge(DEFAULT_BRIDGE)
+                bridge.session = session
+                await bridge.call('amiga_ping', {})
+        self.assertEqual([name for name, _ in self.backend.calls], ['amiga_ping'])
+        self.assertTrue(session.uncertain)
+        self.assertTrue(self.backend.closed)
+
     async def test_plain_exit_checks_idle_once(self):
         async with self.session() as session:
             await session.initialize()

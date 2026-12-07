@@ -31,6 +31,22 @@ class CLITests(unittest.TestCase):
         for bad in ['Not found or unreadable: fixture', '00000001  ' + '61'.ljust(48) + '  a', '']:
             with self.assertRaises(ConnectionError): codex_relay.decode_hex_dump(bad, 0)
 
+    def test_proxy_lock_uses_existing_lock_file_and_allows_other_state(self):
+        from bridge_client import FileLease
+        with tempfile.TemporaryDirectory() as temp:
+            state = Path(temp)
+            with (state/'relay.lock').open('ab'):
+                pass
+            shared = FileLease(state/'relay')
+            shared.acquire()
+            try:
+                with self.assertRaisesRegex(RuntimeError, 'Another AI proxy'):
+                    codex_relay.RelayLock(state)
+                codex_relay.RelayLock(state/'other').close()
+            finally:
+                shared.release()
+            codex_relay.RelayLock(state).close()
+
     def test_single_proxy_lock(self):
         with tempfile.TemporaryDirectory() as temp:
             lock = codex_relay.RelayLock(Path(temp))

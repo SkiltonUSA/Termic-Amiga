@@ -45,12 +45,18 @@ def text(result):
     return '\n'.join(getattr(block, 'text', '') for block in result.content)
 
 
-def failed_tool_reply(result):
+def uncertain_tool_reply(result):
     body = text(result).lstrip()
-    # Legacy DevBench failures are status lines, not substrings of file data.
-    errors = ('[ERROR]', 'ERROR:', 'Error:', '[STILL RUNNING]', 'Cannot read remote file')
-    return (result.isError or body.startswith(('ERR|', 'Timeout'))
-            or any(line.startswith(errors) for line in body.splitlines()))
+    return (result.isError or body.startswith(('ERROR:', 'ERR|', 'Timeout'))
+            or any(line.startswith('[STILL RUNNING]') for line in body.splitlines()))
+
+
+def failed_tool_reply(result):
+    # Ordinary command errors can be recovered; uncertain operations retain
+    # the reservation. Legacy status lines are not substrings of file data.
+    return uncertain_tool_reply(result) or any(
+        line.startswith(('[ERROR]', 'ERROR:', 'Error:', 'Cannot read remote file'))
+        for line in text(result).lstrip().splitlines())
 
 
 class FileLease:
@@ -297,7 +303,7 @@ class ClientSession:
             if name not in SHARED_READS and not name.startswith('amiga_bridge_'):
                 await self.acquire()
             result = await self._request(name, arguments, **kwargs)
-            if failed_tool_reply(result):
+            if uncertain_tool_reply(result):
                 self.uncertain = True
             return result
 

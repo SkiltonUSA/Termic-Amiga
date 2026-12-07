@@ -19,7 +19,7 @@ import time
 import unicodedata
 import zlib
 from host_process import executable_command, process_options
-from bridge_client import failed_tool_reply, text as reply_text
+from bridge_client import FileLease, failed_tool_reply, text as reply_text
 
 ID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{4}\Z')
 THREAD = re.compile(r'[0-9a-fA-F-]{1,64}\Z')
@@ -138,21 +138,14 @@ def default_state():
 
 class RelayLock:
     def __init__(self, state):
-        state.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.file = (state / 'relay.lock').open('a+b')
+        self.lease = FileLease(state / 'relay')
         try:
-            if os.name == 'nt':
-                import msvcrt
-                if self.file.tell() == 0: self.file.write(b'0'); self.file.flush()
-                self.file.seek(0); msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            self.file.close()
+            self.lease.acquire()
+        except ConnectionError:
             raise RuntimeError('Another AI proxy is running. Stop it before starting this one.') from None
+
     def close(self):
-        self.file.close()
+        self.lease.release()
 
 
 class Bridge:
@@ -190,9 +183,8 @@ class Bridge:
         return self.root + '/' + name
 
     async def call(self, name, args):
-        # Let the reservation client enforce its configured deadline first.
-        # A shorter outer timeout used to abandon valid large A314 uploads.
-        r = await asyncio.wait_for(self.session.call_tool(name, args), self.session.operation_timeout + 5)
+        # The session owns each RPC deadline after acquiring its queue lock.
+        r = await self.session.call_tool(name, args)
         if failed_tool_reply(r):
             raise ConnectionError('Amiga bridge operation failed: ' + name)
         return reply_text(r)
