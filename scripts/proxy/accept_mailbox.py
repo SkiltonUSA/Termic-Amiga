@@ -103,6 +103,9 @@ if len(sys.argv)>1 and sys.argv[1]=='--server':
             files.pop(root+'/request.json')
             (state/'mailbox-passed.json').write_text(json.dumps({'kinds':[f['kind'] for f in frames],
                 'task_pickup':True,'ordered_replies':True,'provider_failure_reported':True}))
+            # Receipt is not acknowledgement: expose an early-Stop race in the
+            # harness by holding the final publication reply briefly.
+            time.sleep(.6)
         return f'Renamed: {old_path} -> {new_path}'
     mcp.run(transport='streamable-http')
 else:
@@ -126,12 +129,13 @@ else:
                     'claude':str(state/'missing-agent-executable')}))
                 worker=subprocess.Popen([binary,'--relay-worker',temp],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 for _ in range(100):
-                    if (state/'mailbox-passed.json').exists():break
+                    if ((state/'mailbox-passed.json').exists() and (state/'released').exists()
+                            and not (state/'bridge-reservation.json').exists()):break
                     if worker.poll() is not None:raise AssertionError((state/'proxy.log').read_text())
                     time.sleep(.2)
-                else:raise AssertionError('Packaged proxy did not consume the fixture task: '+(state/'proxy.log').read_text())
+                else:raise AssertionError('Packaged proxy did not complete the fixture task and release idle reservation: '+(state/'proxy.log').read_text())
                 (state/'proxy.stop').touch();worker.wait(timeout=15)
-                assert (state/'reserved').exists() and (state/'released').exists()
+                assert (state/'reserved').exists() and (state/'released').exists(), (state/'proxy.log').read_text()
                 assert not (state/'bridge-reservation.json').exists()
                 evidence=json.loads((state/'mailbox-passed.json').read_text())
                 assert evidence['task_pickup'] and evidence['ordered_replies'] and evidence['provider_failure_reported']

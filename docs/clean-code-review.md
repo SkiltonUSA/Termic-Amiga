@@ -41,7 +41,7 @@ proven runtime defects or commitments to a redesign.
 3. **Proxy presentation owns process lifecycle.**
    `gui` in `scripts/proxy/app.py` spans about 309 lines including nested handlers.
    Configuration, recovery and child-process control belong behind a controller
-   that the Start/Stop/restart acceptance flow can exercise independently of Tk.
+   that the Start/Stop/restart acceptance flow can exercise independently of Qt.
 4. **Agent orchestration mixes protocol and lifecycle.**
    `run_job` in `scripts/amiga/codex_relay.py` spans about 140 lines. Provider
    events, tool dispatch, heartbeat and final cleanup share one function. Extract
@@ -68,6 +68,12 @@ The portable suite ran 328 tests with one skip. The focused transport/relay
 suite passed 105 tests, including regressions first observed failing. A fresh
 Mac proxy bundle built successfully; packaged smoke, Pi adapter, mailbox and
 desktop lifecycle checks use synthetic backends, not the Amiga.
+
+CI also exposed a race in mailbox acceptance: the fixture stopped the proxy on
+server receipt of the final frame, before acknowledgement and idle release.
+A delayed final reply reproduced the failure. The harness now waits for the
+observed release before testing idle Stop; interrupted-operation safeguards are
+unchanged.
 
 This review changes source and local verification builds. It does not replace
 the published 0.2.6 Beta downloads or the installed Amiga application. Hardware
