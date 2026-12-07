@@ -15,12 +15,15 @@ from bridge_client import ClientSession, DEFAULT_BRIDGE, capture_png, reservatio
 
 class ReservationDirectoryTests(unittest.TestCase):
     def test_linux_uses_private_state_and_rejects_relative_xdg_path(self):
-        with patch('sys.platform', 'linux'), patch.object(Path, 'home', return_value=Path('/home/alice')):
-            with patch.dict(os.environ, {'XDG_STATE_HOME': '/home/alice/state'}):
-                self.assertEqual(reservation_directory(), Path('/home/alice/state/Termic-Amiga/bridge-reservations'))
+        # sys.platform selects the branch; pathlib still uses the real host's
+        # path flavour. A drive-less POSIX fixture is not absolute on Windows.
+        home = Path.cwd() / 'fixture-home'
+        with patch('sys.platform', 'linux'), patch.object(Path, 'home', return_value=home):
+            with patch.dict(os.environ, {'XDG_STATE_HOME': str(home / 'state')}):
+                self.assertEqual(reservation_directory(), home / 'state/Termic-Amiga/bridge-reservations')
             for invalid in ('', 'relative'):
                 with patch.dict(os.environ, {'XDG_STATE_HOME': invalid}):
-                    self.assertEqual(reservation_directory(), Path('/home/alice/.local/state/Termic-Amiga/bridge-reservations'))
+                    self.assertEqual(reservation_directory(), home / '.local/state/Termic-Amiga/bridge-reservations')
 
     def test_mac_and_windows_keep_existing_locations(self):
         with patch('sys.platform', 'darwin'), patch.object(Path, 'home', return_value=Path('/Users/alice')):
