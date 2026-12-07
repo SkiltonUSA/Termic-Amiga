@@ -52,15 +52,15 @@ The current source also requires the offline Tiny drawer built using
 ```sh
 python3 scripts/amiga/package_native.py \
   --downloads downloads --binaries binaries --tiny /path/to/Tiny \
-  --output Termic-Amiga-0.2.5-beta.lha --lha /path/to/lha
+  --output Termic-Amiga-0.2.6-beta.lha --lha /path/to/lha
 
 python3 scripts/amiga/package_amipkg.py \
-  --archive Termic-Amiga-0.2.5-beta.lha \
-  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.5-beta/Termic-Amiga-0.2.5-beta.lha \
-  --version 0.2.5-beta --output termic-amiga.json
+  --archive Termic-Amiga-0.2.6-beta.lha \
+  --archive-url https://github.com/SkiltonUSA/Termic-Amiga/releases/download/v0.2.6-beta/Termic-Amiga-0.2.6-beta.lha \
+  --version 0.2.6-beta --output termic-amiga.json
 ```
 
-These commands describe the 0.2.5 Beta release. For subsequent builds, select
+These commands describe the 0.2.6 Beta release. For subsequent builds, select
 a new version and its actual archive URL; never reuse a published URL for
 changed bytes.
 The URL must identify the exact bytes uploaded. Use a new output filename for
@@ -72,7 +72,7 @@ Clone the upstream authoring catalog and client separately, then validate:
 
 ```sh
 python3 scripts/amiga/validate_amipkg.py \
-  --archive Termic-Amiga-0.2.5-beta.lha --entry termic-amiga.json \
+  --archive Termic-Amiga-0.2.6-beta.lha --entry termic-amiga.json \
   --catalog /path/to/amiga-pkg --client /path/to/amipkg --lha /path/to/lha
 ```
 
@@ -157,3 +157,22 @@ The physical 0.2.5 upgrade verified all 15 updated files, retained backups at
 `SD032G:Termic-Amiga/Program/Backup/beta-025-1796337707`, passed launcher/icon and MUI dependency checks, and opened the
 0.2.5 window. All nine checked configuration files remained byte-identical.
 The clean six-entry application root and external project locations were retained.
+
+
+### 0.2.6 package validation
+
+The 0.2.6 kit adds Workspace/task organisation, interactive CLI, Pi Git/Python/Rust,
+agent controls, paired access controls and shared MUI screen-titlebar menus.
+All eight native executables were rebuilt with the 0.2.6 Beta version and checked
+for Amiga Hunk headers. The portable suite completed 321 tests (one skip).
+Upstream AmiPkg authoring validation and its actual client parser, dependency
+resolver and recipe planner passed with ASan/UBSan. A fresh host file-copy plan
+verified archive bytes, clean drawer layout, blank credentials, icons, Tiny and
+the Guide. The pre/post-script warning is expected and remains visible.
+
+Feature-specific physical Amiga acceptance is recorded in
+[implementation status](implementation-status.md) and [verification](verification.md).
+It exercised the implementation before this version-only release rebuild.
+The full official native AmiPkg installer and external dependency installation
+have not been rerun for 0.2.6. Packaging does not upgrade the live Amiga or change
+its open workspace. The entry is not submitted to the upstream public catalog.

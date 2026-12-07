@@ -1,5 +1,31 @@
 # Termic Amiga changelog
 
+## [0.2.6-beta] - 2026-12-07
+
+Expandable Workspaces, interactive CLI, Pi development tools and shared MUI menus.
+
+### Features
+
+- Create and edit Workspaces and tasks in one expandable hierarchy, with
+  model/GitHub settings, Hide, Archive and recoverable Delete.
+- Use persistent interactive Shell sessions, REPLs, resizing and Stop.
+- Run Pi Git/GitHub, source synchronisation, indexing, Python 3 and optional
+  Rust/Cargo through A314. Rust builds Pi Linux executables.
+- Discover and pair the Amiga gateway with explicit access approval/revocation.
+- Configure provider-supported effort, task images, hooks, conversation forks,
+  second opinions, parallel agents and first-success race cancellation.
+- Use profile presets, explicit prompt destinations, Tiny offline edits and
+  improved processor telemetry. ZZ9000 compute remains deferred.
+- Open screen-titlebar menus, shared tool/settings menus and Iconify with
+  Right-Amiga-H. Restore windows and unsaved text after iconification.
+
+### Improvements
+
+- Keep the fullscreen/windowed workspace responsive at compact sizes.
+- Provide clickable MUI Guide links and updated language/model documentation.
+- Keep release archives free of PNGs, user projects and credentials, with
+  separate host proxies and a multi-client gateway download.
+
 ## [0.1.4-beta] - 2026-11-18
 
 Offline Tiny inference and an integrated Processors workspace tab.
