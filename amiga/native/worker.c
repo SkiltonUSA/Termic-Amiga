@@ -1,3 +1,11 @@
+/* Termic Amiga - Amiga task worker
+ * Amiga adaptation: Studio313, Dominic Skilton
+ * Documentation date: 2026-12-07
+ * - Run agent, build and command jobs outside the UI task.
+ * - Coordinate cancellation, workspace ownership and job completion.
+ * Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+ * Original Termic and dependency credits remain in README.md and their notices.
+ */
 #include "native.h"
 #include "profiles.h"
 #include "messages.h"
@@ -20,6 +28,8 @@
 #include "tiny_assistant.h"
 const char version_tag[] = TERMIC_VERSION_TAG("TermicAgent");
 const char stack_size[] = "$STACK:262144";
+/* Cancellation is latched so a child cannot eat the only Stop signal.
+ * Ctrl-C is a request to tidy up, not permission to leave the dishes. */
 int cancel_requested(void)
 {
     static int cancelled;

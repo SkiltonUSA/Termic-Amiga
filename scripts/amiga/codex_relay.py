@@ -1,4 +1,11 @@
 #!/usr/bin/env python3
+# Termic Amiga - host agent relay
+# Amiga adaptation: Studio313, Dominic Skilton
+# Documentation date: 2026-12-07
+# - Connect host coding agents to the bounded Amiga mailbox.
+# - Coordinate provider sessions, verified transfers and task completion.
+# Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+# Original Termic and dependency credits remain in README.md and their notices.
 """Termic Amiga -> existing DevBench MCP -> local Codex app-server.
 
 No network listener. Credentials and Codex history stay on the Mac. Only the
@@ -333,6 +340,8 @@ class Bridge:
                 entries = await self.remove_locked(name, entries)
 
 
+# Ordered publication: sequence numbers distinguish fresh replies from old mail.
+# Deja vu belongs in the comments, not in a second execution of a build command.
 class Mailbox:
     def __init__(self, bridge, job):
         self.bridge, self.job = bridge, job
@@ -610,6 +619,8 @@ async def codex_session(codex, job, config):
     return response
 
 
+# Provider turn: translate events and tool results while heartbeat and cleanup
+# remain part of the same job lifetime. The model thinks; we keep the receipts.
 async def run_job(bridge, job, executable, home, work):
     mailbox = Mailbox(bridge, job)
     codex = Codex(executable, home, work)

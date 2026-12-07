@@ -1,4 +1,11 @@
 #!/usr/bin/env python3
+# Termic Amiga - task MCP adapter
+# Amiga adaptation: Studio313, Dominic Skilton
+# Documentation date: 2026-12-07
+# - Expose one task through a private stdio MCP connection.
+# - Forward tool calls to the authenticated local task endpoint.
+# Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+# Original Termic and dependency credits remain in README.md and their notices.
 """Private stdio MCP adapter for one relay task. No direct DevBench access."""
 import argparse
 import asyncio

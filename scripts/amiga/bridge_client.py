@@ -1,3 +1,10 @@
+# Termic Amiga - gateway client
+# Amiga adaptation: Studio313, Dominic Skilton
+# Documentation date: 2026-12-07
+# - Serialize gateway requests and preserve reservation ownership.
+# - Support bounded cleanup and recovery after interrupted runs.
+# Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+# Original Termic and dependency credits remain in README.md and their notices.
 """Reservation-aware Amiga gateway client and acceptance-run recovery.
 
 Tokens stay in private per-run files. Output evidence contains only a pointer.
@@ -59,6 +66,8 @@ def failed_tool_reply(result):
         for line in text(result).lstrip().splitlines())
 
 
+# Process ownership: keep the lock inode stable across restarts.
+# Two proxies may share a network, but they cannot both hold the steering wheel.
 class FileLease:
     """Nonblocking process lock. Never unlink the inode other waiters may use."""
     def __init__(self, path):
@@ -147,6 +156,8 @@ def add_bridge_arguments(parser):
     parser.add_argument('--reservation-file', type=Path, help='Explicit private recovery file from this failed run')
 
 
+# Transport lifetime: cancellation stops our wait, not necessarily the Amiga.
+# An uncertain reply is not a time machine; keep the token for recovery.
 class ClientSession:
     def __init__(self, *args, bridge_url=DEFAULT_BRIDGE, reservation_path=None,
                  operation_timeout=60, cleanup_timeout=15, **kwargs):

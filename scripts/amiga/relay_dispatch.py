@@ -1,3 +1,10 @@
+# Termic Amiga - host task dispatcher
+# Amiga adaptation: Studio313, Dominic Skilton
+# Documentation date: 2026-12-07
+# - Schedule provider jobs within the configured concurrency limit.
+# - Persist job claims so reconnects do not replay consumed work.
+# Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+# Original Termic and dependency credits remain in README.md and their notices.
 """Bounded host dispatch with durable, non-replayable job claims.
 
 Hardware I/O still uses one reserved Bridge. Parallelism is in provider work;
@@ -9,6 +16,8 @@ import os
 from pathlib import Path
 
 
+# Durable claims precede launch, so reconnecting cannot silently repeat work.
+# Reboots may refresh the desktop; they must not refresh our memory of a job.
 class Claims:
     def __init__(self, state):
         self.root = Path(state) / 'claims'

@@ -1,3 +1,10 @@
+# Termic Amiga - CLI provider adapters
+# Amiga adaptation: Studio313, Dominic Skilton
+# Documentation date: 2026-12-07
+# - Run Claude and Cursor through their local command-line clients.
+# - Route bounded tool requests and stream replies to the Amiga.
+# Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+# Original Termic and dependency credits remain in README.md and their notices.
 """Claude Code and Cursor CLI adapters for the bounded Amiga mailbox."""
 import asyncio
 import hmac
@@ -141,6 +148,8 @@ class CLIText:
             self.add(event['result'] + '\n')
 
 
+# Per-task tool endpoint: provider access follows this task's capabilities.
+# A backstage pass to one job is not a master key to Workbench.
 class ToolServer:
     def __init__(self, mailbox, job, live=None):
         self.mailbox, self.job, self.live = mailbox, job, live

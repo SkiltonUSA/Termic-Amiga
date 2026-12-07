@@ -1,3 +1,11 @@
+/* Termic Amiga - MUI workspace
+ * Amiga adaptation: Studio313, Dominic Skilton
+ * Documentation date: 2026-12-07
+ * - Build the native workspace, editor and task views.
+ * - Dispatch UI events while worker processes handle long operations.
+ * Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+ * Original Termic and dependency credits remain in README.md and their notices.
+ */
 /* Integrated AmigaOS workspace. All MUI calls stay on the UI task; long
  * operations run in TermicAgent processes with per-workspace locking. */
 #include "mui_compat.h"
@@ -1404,6 +1412,8 @@ static int workspace_open_initial(void)
     set(win,MUIA_Window_ID,MAKE_ID('T','R','M','5'));
     return 1;
 }
+/* UI construction: MUI owns the object tree after successful assembly.
+ * Widgets get one UI task; even the Boing Ball only needs one referee. */
 static int build_ui(void)
 {
     Object *body,*agent,*editpage,*buildpage,*changes,*settings,*toolbar,*processorpage;
@@ -1575,6 +1585,8 @@ static int build_ui(void)
     set(source, MUIA_TextEditor_PasteColors, FALSE);
     return 1;
 }
+/* Application lifetime and event dispatch. Long jobs belong to workers;
+ * Workbench should not need a coffee break whenever an agent takes one. */
 int main(int argc, char **argv)
 {
     ULONG id, signals, received;

@@ -1,3 +1,11 @@
+/* Termic Amiga - Workbench launcher
+ * Amiga adaptation: Studio313, Dominic Skilton
+ * Documentation date: 2026-12-07
+ * - Launch the installed native application from Workbench.
+ * - Create and inspect native icons with a classic display fallback.
+ * Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+ * Original Termic and dependency credits remain in README.md and their notices.
+ */
 /* Workbench launcher and native ColorIcon artwork. No PNG assets installed. */
 #include "version.h"
 #include <dos/dos.h>

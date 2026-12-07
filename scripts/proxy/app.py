@@ -1,4 +1,11 @@
 #!/usr/bin/env python3
+# Termic Amiga - desktop proxy
+# Amiga adaptation: Studio313, Dominic Skilton
+# Documentation date: 2026-12-07
+# - Present proxy configuration and connection controls on Mac and Windows.
+# - Start and stop bundled relay, adapter and recovery workers.
+# Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+# Original Termic and dependency credits remain in README.md and their notices.
 """Termic AI Proxy desktop entry point and bundled worker modes."""
 import asyncio
 import json
@@ -70,6 +77,8 @@ async def relay_worker(state):
         await asyncio.gather(stop, return_exceptions=True)
 
 
+# Bundled worker modes share an executable, but each gets its own process.
+# One download, several hats; please do not let the GUI wear the MCP pipe.
 def worker_entry():
     if len(sys.argv) < 2: return False
     if sys.argv[1] == '--pi-adapter':
@@ -130,6 +139,8 @@ def worker_entry():
     return False
 
 
+# Desktop controls own presentation; relay work runs in child processes.
+# The Stop button should remain clickable while the agent has a think.
 def gui():
     from PySide6.QtCore import QLockFile, QProcess, QProcessEnvironment, QTimer, Qt
     from PySide6.QtGui import QDesktopServices

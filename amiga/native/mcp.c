@@ -1,4 +1,13 @@
-/* Termic's Amiga MCP/CLI adapter. Stdout is exclusively JSON-RPC. */
+/* Termic Amiga - native MCP adapter
+ * Amiga adaptation: Studio313, Dominic Skilton
+ * Documentation date: 2026-12-07
+ * - Expose workspace and task operations through JSON-RPC.
+ * - Keep protocol output separate from command diagnostics.
+ * Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+ * Original Termic and dependency credits remain in README.md and their notices.
+ */
+/* Termic's Amiga MCP/CLI adapter. Stdout is exclusively JSON-RPC.
+ * No friendly banners here: the parser has no sense of humour. */
 #include "native.h"
 #include "profiles.h"
 #include "workspace.h"

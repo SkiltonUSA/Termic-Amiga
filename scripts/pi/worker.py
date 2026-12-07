@@ -1,4 +1,11 @@
 #!/usr/bin/env python3
+# Termic Amiga - Pi/A314 worker
+# Amiga adaptation: Studio313, Dominic Skilton
+# Documentation date: 2026-12-07
+# - Run Git, search, downloads and build jobs on the Raspberry Pi.
+# - Exchange durable job requests and results through the A314 shared drive.
+# Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+# Original Termic and dependency credits remain in README.md and their notices.
 """Termic Pi worker: private A314 shared-drive queue, no network listener.
 
 Python 3.7+, standard library only. Git/gh execute on the Pi as its ordinary
@@ -38,6 +45,8 @@ def sync_directory(path):
         os.close(fd)
 
 
+# Publish complete queue records only after their bytes reach storage.
+# Half a JSON document is a puzzle, not a job request.
 def atomic(path, value):
     data = json.dumps(value, ensure_ascii=True).encode('ascii')
     pending = path.with_suffix('.tmp')
@@ -321,6 +330,8 @@ class Worker:
         return ('GitHub authenticated request succeeded from the Pi. Credentials stay on the Pi.\n'
                 'Repository write access is checked separately before Create PR.\n')
 
+    # Git owns repository history; Termic owns the workspace transfer contract.
+    # Check the selected checkout before editing history: time travel has rules.
     def git(self, root, options, files, acknowledged=None):
         if not shutil.which('git'):
             raise ValueError('Install Git on the Pi')

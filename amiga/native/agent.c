@@ -1,3 +1,11 @@
+/* Termic Amiga - native agent
+ * Amiga adaptation: Studio313, Dominic Skilton
+ * Documentation date: 2026-12-07
+ * - Run the selected agent profile and process tool requests.
+ * - Record conversation progress and report actual execution results.
+ * Licence: GNU AGPL v3 or later (AGPL-3.0-or-later); see LICENSE.
+ * Original Termic and dependency credits remain in README.md and their notices.
+ */
 #include "native.h"
 #include "profiles.h"
 #include "vendor/cJSON.h"
@@ -183,6 +191,8 @@ char *agent_tool_result(const char *name, const char *arguments, int readonly)
     return result;
 }
 
+/* Conversation loop: tool results, not the model's optimism, establish
+ * whether a command succeeded. Confidence is not an exit code. */
 int run_agent(void)
 {
     char *key = NULL, *model = NULL, *task = NULL, *previous = NULL;
