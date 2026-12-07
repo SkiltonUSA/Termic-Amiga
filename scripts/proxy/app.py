@@ -20,7 +20,7 @@ import codex_relay
 from bridge_client import DEFAULT_BRIDGE
 from host_process import executable_command
 
-VERSION = '0.2.5 Beta'
+VERSION = '0.2.6 Beta'
 PROVIDERS = ('codex', 'claude', 'cursor')
 
 

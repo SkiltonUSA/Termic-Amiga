@@ -35,8 +35,8 @@ if sys.platform == 'darwin':
     bundle = root / 'dist/proxy/Termic AI Proxy.app'
     info = bundle / 'Contents/Info.plist'
     data = plistlib.loads(info.read_bytes())
-    data['CFBundleShortVersionString'] = '0.2.5'
-    data['CFBundleVersion'] = '0.2.5'
+    data['CFBundleShortVersionString'] = '0.2.6'
+    data['CFBundleVersion'] = '0.2.6'
     info.write_bytes(plistlib.dumps(data))
     from PyInstaller.utils.osx import sign_binary
     sign_binary(str(bundle), identity=args.signing_identity, deep=True)
