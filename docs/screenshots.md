@@ -27,6 +27,17 @@ For the Mac app, run the packaged executable with
 Inspect every capture before copying it into `docs/screenshots/`; a passing
 capture transfer alone does not prove text is visible or the layout is useful.
 
+## Editor overview, 7 December 2026
+
+The main README uses `workspace-overview.png`, captured by the written
+`accept_workspace_form.py --capture overview` flow on the Amiga A4000TX.
+The production MUI widgets display synthetic Workspace/task rows, example C
+source and a clearly labelled example CLI transcript. The fixture restores its
+source before continuing the Workspace creation/editing checks and closes only
+its own window. No user workspace or account data is included.
+
+![Workspace tree, code editor and CLI](screenshots/workspace-overview.png)
+
 ## Current development candidate — 6 December 2026
 
 The Workspace image comes from `accept_workspace_form.py`; the agent controls

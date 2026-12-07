@@ -148,6 +148,18 @@ int main(int argc,char **argv)
  CHECK(!row_contains(atask,2,"[Ready]") && !row_contains(alpha,1,"[Ready]"));
  CHECK(disclosure(beta));CHECK(row_contains(beta,0,"> \33bProcess tools\33n [+]"));CHECK(row_index(btask,2)<0);
  CHECK(frame("sidebar"));
+ /* Documentation overview uses production rendering and synthetic content.
+    Restore the fixture state before continuing the functional flow. */
+ workspace_select(1);
+ set(heading,MUIA_Text_Contents,"Hello Amiga / Main workspace");
+ set(source,MUIA_TextEditor_Contents,"/* Hello Amiga: documentation example */\n#include <stdio.h>\n\nint main(void)\n{\n    puts(\"Hello from Termic Amiga!\");\n    return 0;\n}\n");
+ set(source,MUIA_TextEditor_HasChanged,FALSE);colour_pending=1;colour_delay=0;editor_recolour();
+ set(cli_directory,MUIA_Text_Contents,"Work:Projects/HelloAmiga");
+ set(cli_output,MUIA_TextEditor_Contents,"\033P[E6EDF3]Example CLI transcript\n\n> Echo Hello Amiga\nHello Amiga\n\nShell / MicroPython\nOptional Pi Python 3\n");
+ set(status,MUIA_Text_Contents,"Documentation example. Synthetic workspaces, source and CLI transcript.");pump();
+ CHECK(frame("overview"));
+ set(source,MUIA_TextEditor_Contents,"/* Alpha main */\n");set(source,MUIA_TextEditor_HasChanged,FALSE);
+ set(cli_output,MUIA_TextEditor_Contents,"");set(heading,MUIA_Text_Contents,alpha);workspace_select(0);pump();
  /* New form: URL suggests a title, but never overwrites a user title. Cancel writes nothing. */
  before=project_count;action(WF_OPEN);CHECK(value(workspace_form_window,MUIA_Window_Open));
  CHECK(value(win,MUIA_Window_Sleep));

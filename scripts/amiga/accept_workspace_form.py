@@ -13,7 +13,7 @@ from bridge_client import AcceptanceRun, DEFAULT_BRIDGE, text
 from codex_relay import Bridge
 from pi_capture import retrieve
 
-PHASES = ('sidebar', 'workspace', 'task', 'compact')
+PHASES = ('sidebar', 'overview', 'workspace', 'task', 'compact')
 
 
 def workspace_stage(nonce):
@@ -86,7 +86,7 @@ async def main(args):
                         await bridge.write('add-click.next', 'next')
                     print('Verified native Workspace add click', flush=True)
                 if phase in PHASES:
-                    title = 'Termic: Workspace test' if phase == 'sidebar' else 'Termic: Workspace details'
+                    title = 'Termic: Workspace test' if phase in ('sidebar', 'overview') else 'Termic: Workspace details'
                     if phase in expected and phase not in captured:
                         print('Capturing '+phase, flush=True)
                         await bridge.shell(stage+'/ChromeProbe front "'+title+'"')
