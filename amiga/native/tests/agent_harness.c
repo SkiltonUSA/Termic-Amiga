@@ -86,6 +86,11 @@ int cloud_request(const char *key, const char *json, char **reply)
     assert(strstr(json, "test-key") == NULL);
     assert(cJSON_IsFalse(cJSON_GetObjectItem(r, "parallel_tool_calls")));
     assert(cJSON_IsArray(cJSON_GetObjectItem(r, "tools")));
+    if(mode==11 || mode==14) {
+        const char *instructions=cJSON_GetObjectItem(r,"instructions")->valuestring;
+        assert(strstr(instructions,"Profile fixture defaults.") && strstr(instructions,"current task takes precedence"));
+        assert(strstr(instructions,"Use run_program only after a successful build"));
+    }
     if (step)
         assert(cJSON_IsString(cJSON_GetObjectItem(r, "previous_response_id")));
     if (mode == 10 && !step)
@@ -162,6 +167,7 @@ int main(int argc, char **argv)
     if(mode>=11) {
         struct AgentProfiles *p=calloc(1,sizeof(*p));char *json;int i=0;
         profiles_defaults(p);
+        if(mode==11 || mode==14)strcpy(p->items[0].instructions,"Profile fixture defaults.");
         if(mode==11)p->items[0].readonly=1;
         if(mode==12){p->items[0].steps=2;p->items[0].readonly=1;}
         if(mode==13){i=profile_add(p,0,0);strcpy(p->items[i].model,"fixture-model");

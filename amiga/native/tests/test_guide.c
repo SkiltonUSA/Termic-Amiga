@@ -9,7 +9,17 @@ int main(int argc,char **argv)
  render=guide_render(&doc,0,links,&n);assert(render && !strcmp(render,"Hello\nNext topic\n") && n==1 && links[0].target==1);free(render);
  render=guide_render_colours(&doc,0,links,&n);assert(render && !strcmp(render,"Hello\n\033P[FFB86C]Next topic\033P[E6EDF3]\n") && n==1 && links[0].target==1);free(render);
  assert(guide_parse(&doc,"@NODE MAIN \"A\"\nNext topic @{\"Next topic\" LINK MAIN} after @{\"Again\" LINK MAIN}!\n@ENDNODE\n"));
- render=guide_render_colours(&doc,0,links,&n);assert(render && !strcmp(render,"Next topic \033P[FFB86C]Next topic\033P[E6EDF3] after \033P[FFB86C]Again\033P[E6EDF3]!\n") && n==2);free(render);
+ render=guide_render_colours(&doc,0,links,&n);assert(render && !strcmp(render,"Next topic \033P[FFB86C]Next topic\033P[E6EDF3] after \033P[FFB86C]Again\033P[E6EDF3]!\n") && n==2);assert(guide_link_at(links,n,11,0)==0);
+ assert(guide_link_at(links,n,20,0)==0);
+ assert(guide_link_at(links,n,21,0)==-1);
+ assert(guide_link_at(links,n,0,0)==-1); /* Same words outside the link. */
+ assert(guide_link_at(links,n,28,0)==1);
+ assert(guide_link_at(links,n,28,1)==-1);
+ assert(guide_link_at(links,n,-1,0)==-1);free(render);
+ assert(guide_parse(&doc,"@NODE MAIN \"A\"\nfirst\r\n\t@{b}@{\"Tabs\" LINK MAIN}@{ub} end\n@ENDNODE\n"));
+ render=guide_render_colours(&doc,0,links,&n);assert(render && n==1);
+ assert(links[0].line==1 && links[0].column==1 && links[0].length==4);
+ assert(guide_link_at(links,n,1,1)==0 && guide_link_at(links,n,5,1)==-1);free(render);
  assert(guide_parse(&doc,valid));
  assert(!guide_parse(&doc,"@NODE MAIN \"Missing end\"\nbody"));assert(doc.count==2);
  assert(!guide_parse(&doc,"@NODE MAIN \"A\"\n@NODE X \"B\"\n@ENDNODE\n"));

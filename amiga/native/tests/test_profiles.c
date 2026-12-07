@@ -1,6 +1,7 @@
 #include "profiles.h"
 #include "native.h"
 #include "workspace.h"
+#include "vendor/cJSON.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +12,46 @@ int main(void)
     char *json, *key, command[1200];
     int n;
     assert(p && q);
+    profiles_defaults(p);
+    assert(save_text("agent-profile","openai",31));
+    assert(save_text(".agent-model.json","{\"profile\":\"openai\",\"model\":\"fixture-custom\"}",512));
+    assert(profile_selected(p)==0 && !strcmp(p->items[0].model,"fixture-custom"));
+    assert(profile_workspace_model(&p->items[2]) && !strcmp(p->items[2].model,"tiny-2.1"));
+    assert(save_text(".agent-model.json","{\"profile\":\"openai\",\"model\":\"bad model\"}",512));
+    assert(profile_selected(p)==-1 && !strcmp(p->items[0].model,"fixture-custom"));
+    assert(save_text(".agent-model.json","{\"profile\":\"tiny\",\"model\":\"other\"}",512));
+    assert(!profile_workspace_model(&p->items[2]));
+    assert(save_text(".agent-model.json","broken",512));assert(!profile_workspace_model(&p->items[0]));
+    memset(command,'x',600);command[600]=0;assert(save_text(".agent-model.json",command,700));
+    assert(!profile_workspace_model(&p->items[0]));
+    remove(".agent-model.json");remove(".agent-model.json.bak");remove("agent-profile");remove("agent-profile.bak");
+    profiles_defaults(p);n=profile_add(p,5,-1);
+    strcpy(p->items[n].model,"fixture-model");strcpy(p->items[n].instructions,"Use C89.\nExplain the tests.");
+    assert(profile_preset(&p->items[n],0) && p->items[n].readonly && p->items[n].effort==1);
+    assert(profile_preset(&p->items[n],2) && !p->items[n].readonly && p->items[n].steps==32 && p->items[n].effort==3);
+    assert(!strcmp(p->items[n].model,"fixture-model"));
+    assert(!profile_preset(&p->items[2],1));assert(!profile_preset(&p->items[n],3));
+    p->items[n].fork=1;p->items[n].advice=1;
+    strcpy(p->items[n].before_hook,"hooks/prepare.rexx");strcpy(p->items[n].after_hook,"hooks/verify.py");
+    json=profiles_json(p);assert(json && profiles_parse(q,json));free(json);
+    assert(q->items[n].fork && q->items[n].advice);
+    assert(!strcmp(q->items[n].before_hook,"hooks/prepare.rexx") && !strcmp(q->items[n].after_hook,"hooks/verify.py"));
+    assert(!strcmp(p->items[n].instructions,q->items[n].instructions));
+    key=profile_instructions(&q->items[n],"Base tools.");assert(key && strstr(key,"Base tools.") && strstr(key,"Use C89."));free(key);
+    strcpy(p->items[2].instructions,"ignored");key=profile_instructions(&p->items[2],"Base");assert(key && !strcmp(key,"Base"));free(key);
+    p->items[n].instructions[0]=27;assert(!profile_valid(&p->items[n]));
+
+    profiles_defaults(p);n=profile_add(p,5,-1);p->items[n].effort=6;
+    json=profiles_json(p);assert(json && profiles_parse(q,json));free(json);
+    assert(q->items[n].effort==6 && !strcmp(profile_effort(6),"ultra"));
+    p->items[n].kind=6;assert(!profile_valid(&p->items[n]));
+    p->items[n].effort=5;assert(profile_valid(&p->items[n]));
+    p->items[n].kind=7;assert(!profile_valid(&p->items[n]));
+    profiles_defaults(p);json=profiles_json(p);
+    {cJSON *root=cJSON_Parse(json),*row;free(json);
+     cJSON_ArrayForEach(row,cJSON_GetObjectItem(root,"profiles")){cJSON_DeleteItemFromObject(row,"effort");cJSON_DeleteItemFromObject(row,"instructions");cJSON_DeleteItemFromObject(row,"before_hook");cJSON_DeleteItemFromObject(row,"after_hook");cJSON_DeleteItemFromObject(row,"fork");cJSON_DeleteItemFromObject(row,"advice");}
+     json=cJSON_PrintUnformatted(root);cJSON_Delete(root);
+     assert(profiles_parse(q,json) && q->items[0].effort==0 && !q->items[0].fork && !q->items[0].advice && !*q->items[0].instructions);free(json);}
     profiles_defaults(p);
     assert(p->count == 3);
     assert(!profile_remove(p, 0));

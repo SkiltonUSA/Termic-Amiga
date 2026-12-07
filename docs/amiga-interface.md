@@ -1,15 +1,15 @@
 # Amiga interface conventions
 
-Termic uses MUI's native window menu strip, with Project and Edit first,
+Termic uses MUI's native window menu strip, with Workspace and Edit first,
 Settings next to Help, separators, command keys and disabled actions.
-The Project Open requester imports a source drawer into a managed project.
+The Workspace Open requester imports a source drawer into a managed project.
 The full workspace remains available beneath the menu strip.
 
 Edit actions follow the focused TextEditor gadget, including task instructions
 and selectable log output. Single-line fields keep their MUI editing behavior;
 Tab to a button before using application keys that a field consumes.
 Save is available inside the Editor frame beside Find/Next, in the compact
-icon row and in the Project menu. Click the source text to type directly;
+icon row and in the Workspace menu. Click the source text to type directly;
 Find uses a magnifier; Find Next uses a down arrow and its own hover label.
 F8 and Right-Amiga-S also save. An asterisk before the filename marks unsaved
 changes. A read-only caption and disabled Editor Save button identify a busy
@@ -21,8 +21,8 @@ controls gadget appearance; the native title bar follows system preferences.
 Termic does not draw a separate blue title bar.
 
 The FinalWriter reference supplied by the user guides presentation: crisp text,
-framed groups, aligned form labels and consistent spacing. Projects, Tasks and
-Files have named frames; preferences stack labelled fields in a scrollable form. Interface colours and gadget bevels use MUI; the requested
+framed groups, aligned form labels and consistent spacing. Projects and tasks share one named frame;
+Files has its own frame; preferences stack labelled fields in a scrollable form. Interface colours and gadget bevels use MUI; the requested
 black source background and syntax palette remain local to the editor.
 AmigaGuide 101 governs the help document structure, not the application typeface.
 TextEditor handles IFF FTXT clipboard exchange. Source and task saves export
@@ -43,25 +43,106 @@ per file, not a transaction spanning the whole set; a partial failure is reporte
 Help opens the locally installed `Termic.guide` in a native MUI 5 window.
 A chapter selector, Contents, Index, Back, previous/next chapter controls,
 related-topic navigation and Find/Find next keep the manual inside Termic.
+The candidate reader makes orange link labels directly clickable, using
+TextEditor's logical cursor coordinates so soft wrapping and scrolling do not
+change the destination. Return opens the link at the cursor; dragging selects
+text without following it. Selection does not replace the clipboard automatically.
 The read-only body uses light text on black and soft wrapping. Native scrolling
 keeps controls reachable at small sizes. Escape closes the help window;
 reopening preserves the selected chapter. The reader only follows local node
 links and never executes commands or opens external URLs. MultiView can still
-open the guide file separately. Shift-Help and Project > About show version and credits.
+open the guide file separately. Shift-Help and Workspace > About show version and credits.
 The local installation-kit builder includes the guide automatically.
 
-The CLI pane has a single mode selector and shows the selected project/task
-path beneath it. Each command starts in that workspace; both AmigaDOS file
-resolution and its CLI directory name are synchronized. A standalone `CD`
-does not persist a different starting drawer for the next command. The worker
-restores its caller's directory name before returning. Physical acceptance
-checks `CD`, relative file reads and caller restoration for a project and a
-nested task, launched from a different drawer.
+The candidate CLI pane shows the selected workspace and retains a real Shell
+for it. `CD` and variables persist; switching tasks restores each session.
+The black pane accepts direct keyboard input, while the field submits a line
+to the same Shell or REPL. Agent logs stay separate. CLI, ARexx and bundled
+MicroPython work locally. Optional Pi Python 3 and Pi Linux require a visible
+A314 share and C:Pi; connection errors are shown in the console. See
+[CLI modes and limitations](agents-and-mcp.md#cli-arexx-and-micropython).
 
 Native MUI Title tabs select Agent, Editor, Build / CLI, Changes and Settings.
-At compact sizes, a top cycle selector also provides Projects, Tasks, Files
+At compact sizes, a top cycle selector also provides Workspace, Files
 and CLI as full-width panes. F1-F5 and existing menu shortcuts continue to
 select the corresponding work pages.
+
+The left **Workspace** panel is one continuous, scrollable hierarchy. A project
+is now called a **Workspace** in the interface; existing drawer names, metadata
+and MCP protocol names remain compatible. Bold Workspace headings start with
+**>** (collapsed) or **<** (expanded). Click the arrow to toggle, or use Left/Right
+with the list focused. The idle `[Ready]` suffix is omitted; other lifecycle states remain visible.
+Tasks are slightly indented, with a Main workspace row
+for the original source. Collapsing preserves unsaved edits and running jobs.
+
+Click **[+] after a Workspace name** to create a task directly under that Workspace,
+even if another task is active. The single **+ below the list** opens a dialog
+with **New Workspace**, **Add Task**, and **Edit Selected** modes. Single-click
+opens an item; double-click its name to edit its name, description/instructions,
+agent and model. Workspace/Task > Edit provides the same action. Renaming changes
+the displayed name without moving files or breaking running references.
+
+The dialog accepts an optional GitHub HTTPS address or `owner/repository`.
+For a new Workspace it suggests the repository name as the title, while keeping
+any title the user has typed. Credentials, subpage URLs and non-GitHub addresses
+are refused. New drawer names derive from the title, respect classic filesystem
+limits, and receive a numeric suffix on collision. Failed creation leaves a
+hidden `.new-NNNN` recovery drawer; it does not publish an incomplete Workspace.
+
+The AI selector lists configured AI profiles. The model field permits a task-local
+model ID for API/proxy profiles; an empty value uses the configured provider
+default. Tiny keeps its installed offline model. `agent-profile` and
+`.agent-model.json` persist the choice without modifying shared preferences.
+A stored model applies only to its matching profile; invalid model metadata
+stops launch rather than silently running a different model. Description is
+saved as `task.txt` and becomes the item's agent instructions.
+
+Create saves the Workspace and does not start an AI task. When a GitHub address
+is supplied, the clone and branch live on the Pi. A new GitHub Workspace starts
+empty and imports supported editable source files with conflict checks. Added
+tasks continue to copy parent sources. Unsupported entries are listed in activity;
+this does not import the repository's complete tree. The initial base is
+`main`; other bases can be set in Git branches/worktrees. If the Pi is offline,
+settings remain saved and Pull sources can retry after it reconnects. No
+push or PR is made by Create. An existing item's repository cannot be rebound
+in this dialog; use a new Workspace for another repository.
+
+Cancel/Escape changes no details. Saving first checks queued/running jobs and
+open Shells; adding a task to a trashed or archived Workspace requires restoring
+it first. The captured parent remains stable while the dialog is open. The main
+window sleeps until the dialog closes. At 340x280 the form scrolls and its
+Create/Save and Cancel buttons remain outside the scroller.
+
+The **Show** selector offers **Active**, **Hidden**, **Archived**, **All**, and
+**Trash**. Active excludes hidden, archived and trashed items; All includes
+hidden/archived items but keeps Trash separate. Matching children retain their
+project heading as context. Project flags apply to its whole branch; Main
+workspace can also be hidden, archived or trashed independently as a task.
+
+Use **Workspace > Hide Workspace / Archive Workspace / Delete Workspace...** or the
+corresponding **Task** commands. They change to **Show**, **Restore**,
+or **Restore from Trash** when appropriate. Hide only changes list visibility
+and preserves unsaved buffers and running jobs. Archive saves pending edits
+and refuses queued/running work or open persistent Shells; project actions
+check every task, not just those displayed. Task archive uses the existing
+Kanban Archived state; Restore returns it to Backlog. Project archive retains
+child states and presents them under Archived on the board until the project
+is restored. Hidden items still participate in Kanban; trashed items do not.
+
+**Delete is recoverable removal from Termic's lists**, not filesystem erasure.
+Its requester names the captured target and explains that files remain in the
+original drawer, no space is freed, and restoration is available from Trash.
+Cancel (or Escape) changes nothing. Confirmation rechecks queued/running jobs,
+open Shells and save failures. Restoring retains previous hidden/archive
+settings; restore a trashed parent project before expecting its tasks in the
+normal list. No worker is stopped and no source/history file is removed.
+
+These classifications persist in small dot-prefixed files inside their
+workspace drawers (`.hide-project`, `.hide-task`, `.archive-project`,
+`.trash-project`, `.trash-task`); task archive uses `state.txt`. New source
+copies omit these flags. Failed writes retain the previous metadata. The Show
+filter itself starts at Active each launch. These are organisation settings,
+not access controls: known paths and external tools can still access files.
 
 MUI owns menu creation, layout and disposal on 68k AmigaOS. The OS4 interface
 pointers in the current GadTools example are not used by this AmigaOS 3.x build.

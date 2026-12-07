@@ -1,0 +1,122 @@
+diff --git a/src/amiga_mcp/gateway.py b/src/amiga_mcp/gateway.py
+index 707dedc..5a1b615 100644
+--- a/src/amiga_mcp/gateway.py
++++ b/src/amiga_mcp/gateway.py
+@@ -12,2 +12,3 @@ import json
+ import os
++import re
+ from pathlib import Path
+@@ -26,8 +27,27 @@ def result(value, *, error=False):
+ def uncertain(reply):
+-    """Legacy DevBench tools sometimes return a timeout as successful text."""
+-    text = "\n".join(b.text for b in reply.content if isinstance(b, TextContent)).lower()
+-    return any(s in text for s in (
+-        "no response from amiga", "bridge did not respond", "lost connection to the amiga",
+-        "timed out", "timeout", "no scrinfo response", "no pixel data received",
+-    ))
++    """Recognize backend failure envelopes, never keywords in returned data.
++
++    DevBench's legacy tools sometimes report transport failures with isError
++    false. File bytes, directory names and successful command output can also
++    contain 'timeout'; scanning their bodies incorrectly pauses a healthy link.
++    """
++    patterns = (
++        r"(?:error:\s*)?(?:the amiga )?bridge did not respond\b.*",
++        r"(?:error:\s*)?lost connection to the amiga\b.*",
++        r"no response(?: from amiga)?(?:\s*\(timeout\))?",
++        r"(?:timed out|timeout)(?:\b.*)",
++        r"no scrinfo response\b.*", r"no pixel data received\b.*",
++        r"got header \([^\n]*\) but no pixel data",
++        r"hook call timed out", r"variable '[^\n]*' not found or timed out",
++        r"client '[^\n]*' not found or no response",
++        r"no active sprites found \(or timed out\)",
++        r"no test results received \(timeout after [^\n]*\)",
++        r"\[(?:still running|running)\].*",
++    )
++    for block in reply.content:
++        if isinstance(block, TextContent) and block.text.strip():
++            first_line = block.text.strip().splitlines()[0].lower()
++            if any(re.fullmatch(pattern, first_line) for pattern in patterns):
++                return True
++    return False
+ 
+diff --git a/tests/test_gateway.py b/tests/test_gateway.py
+index afe6a36..c7190f9 100644
+--- a/tests/test_gateway.py
++++ b/tests/test_gateway.py
+@@ -6,3 +6,3 @@ import unittest
+ from amiga_mcp.backend import DevBench
+-from amiga_mcp.gateway import Gateway, result
++from amiga_mcp.gateway import Gateway, result, uncertain
+ from amiga_mcp.__main__ import instance_lock
+@@ -34,2 +34,4 @@ class Backend:
+                 raise ConnectionError("test disconnect")
++            elif name == "help":
++                return result("[OK]\nINTERFACE/M,QUIET/S,TIMEOUT/K/N")
+             else:
+@@ -46,3 +48,6 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
+         self.backend = Backend()
+-        self.gate = Gateway(self.backend, self.path, capacity=32, queue_timeout=0.5)
++        # Serialization is not a timing benchmark. Use the production deadline
++        # so an ARMv6 debug event loop can schedule all clients. Deadline tests
++        # below create their own deliberately short-lived queues.
++        self.gate = Gateway(self.backend, self.path, capacity=32, queue_timeout=30)
+         await self.gate.start()
+@@ -57,2 +62,9 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
+ 
++    async def test_timeout_word_in_successful_output_does_not_pause(self):
++        self.enable()
++        reply = await self.gate.call("a", "help", {})
++        self.assertIn("TIMEOUT", text(reply))
++        self.assertTrue(self.gate.status()["enabled"])
++        self.assertEqual(text(await self.gate.call("b", "next", {})), "next")
++
+     async def test_starts_disabled_without_hardware_commands(self):
+@@ -98,3 +110,3 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
+         await self.gate.close()
+-        self.gate = Gateway(self.backend, self.path, capacity=1, queue_timeout=0.03)
++        self.gate = Gateway(self.backend, self.path, capacity=1, queue_timeout=30)
+         await self.gate.start()
+@@ -103,4 +115,8 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
+         await self.backend.started.wait()
++        # Expire the queued request, not the initial request before a slow
++        # machine has even scheduled the fake backend.
++        self.gate.queue_timeout = 0.03
+         second = asyncio.create_task(self.gate.call("b", "second", {}))
+-        await asyncio.sleep(0.005)
++        while self.gate.queue.empty():
++            await asyncio.sleep(0)
+         self.assertIn("queue full", text(await self.gate.call("c", "third", {})))
+@@ -187 +203,32 @@ class ConnectionTests(unittest.TestCase):
+                 DevBench(url)
++
++
++class ReplyClassificationTests(unittest.TestCase):
++    def test_success_envelopes_ignore_timeout_in_payload(self):
++        for body in (
++            '[OK]\nTimeout waiting for build',
++            '[OK]\nINTERFACE/M,TIMEOUT/K/N',
++            'Directory PI0:Setup\nTimeout.txt 123 bytes',
++            'File: T:result.json\n00000000  54 69 6d 65   Timeout',
++            '[OK]\nERROR: the Amiga bridge did not respond',
++        ):
++            with self.subTest(body=body):
++                self.assertFalse(uncertain(result(body)))
++
++    def test_actual_transport_failures_still_pause(self):
++        for body in (
++            'No response from Amiga (timeout)', 'No response',
++            'ERROR: the Amiga bridge did not respond to READFILE',
++            'ERROR: lost connection to the Amiga bridge',
++            'Timed out waiting for screenshot header',
++            'Timeout waiting for ARexx result',
++            'Got header (640x480x8) but no pixel data',
++            "Variable 'count' not found or timed out",
++            'Hook call timed out',
++            '[STILL RUNNING] Command did not finish within 10s',
++            '[RUNNING] still going after 10s — partial output:',
++        ):
++            with self.subTest(body=body):
++                self.assertTrue(uncertain(result(body)))
++        self.assertTrue(uncertain(result('Timeout waiting for ARexx result', error=True)))
++        self.assertFalse(uncertain(result('File does not exist', error=True)))

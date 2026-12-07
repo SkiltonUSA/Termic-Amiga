@@ -23,7 +23,9 @@ The worker records the answer in the task transcript displayed in Agent
 activity, and reports failures through the normal task result. Stop uses the
 worker's cooperative cancellation path. There is no automatic cloud fallback.
 Termic adds the local commands below around Tiny's model. Project access is
-**read-only**. Tiny cannot edit, build or execute project code. Its neural model
+**read-only by default**. The development candidate adds explicit `/edit`
+replacements for writable profiles, as described below; it cannot build or
+execute project code. Its neural model
 still receives only the current short question; saved context is used by recall
 and explicit handoff, not squeezed into the model's 72-character input.
 
@@ -55,7 +57,30 @@ use `/docs` explicitly when you want documented Termic behavior.
 File access uses Termic's existing project containment checks. It accepts C/H,
 Python, ARexx, text/Markdown and the named project guidance files, up to 32 KiB.
 Device paths, parent traversal, reserved task/session files and links outside
-the project are rejected. There is no Tiny write or execution command.
+the project are rejected. Model-generated answers never invoke file tools.
+
+## Small offline edits (development candidate)
+
+Use Tiny for guide lookup and small explicit edits; choose Codex or Claude
+through the Mac/Windows proxy for main coding work. The candidate adds a
+deterministic replacement command, separate from neural inference:
+
+```text
+/edit {"file":"main.c","find":"return 0;","replace":"return 1;"}
+```
+
+In the Tiny profile's **File access** field, choose **Explicit source edits**.
+Existing read-only profiles stay read-only. Find text must occur exactly
+once in an existing project source file. Find/replacement strings support
+ASCII text, tabs and newlines, up to 4,096 characters each; use JSON escapes
+for quotes and newlines. Other Latin-1 file bytes are retained. The full
+command is limited to 8,192 characters and the resulting source to 32 KiB.
+
+The edit is recorded in **Review agent changes**, where it can be inspected
+or reverted with the normal conflict checks. Guidance files, configuration,
+traversal paths, ambiguous matches and cancelled edits are refused. No build,
+execution, cloud request or interpretation of model output follows an edit.
+This command is not included in the published 0.2.5 package yet.
 
 ## Conversation memory
 

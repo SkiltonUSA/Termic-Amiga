@@ -3,6 +3,7 @@
 #define TERMIC_TINY_ASSISTANT_H
 #include "guide_document.h"
 #include "vendor/cJSON.h"
+#include "change_review.h"
 #define TINY_MEMORY_LIMIT 24576
 #define TINY_TURNS 8
 static char *tiny_copy(const char *s,size_t limit)
@@ -137,18 +138,62 @@ static int tiny_local_record(const char *task,const char *answer,int remember)
  if(ok && remember && !tiny_remember_turn(task,answer))puts("Answer saved, but Tiny memory could not be updated.");
  return ok;
 }
+/* Deterministic user-authored edits only. Tiny's generated answers never
+ * enter this path. ASCII edit strings preserve other Latin-1 file bytes. */
+static int tiny_edit_ascii(const char *s)
+{
+ const unsigned char *p=(const unsigned char *)s;
+ for(;*p;p++)if(*p>126 || (*p<32 && *p!='\n' && *p!='\r' && *p!='\t'))return 0;
+ return 1;
+}
+static int tiny_edit(const char *arg,int readonly,char **answer)
+{
+ cJSON *json=NULL,*file,*find,*replace;char *before=NULL,*after=NULL,*check=NULL,*hit;
+ const char *message="Use /edit {\"file\":\"main.c\",\"find\":\"old\",\"replace\":\"new\"}.\n";
+ size_t prefix,length;int ok=0;
+ if(readonly){message="Read-only Tiny profile: editing is disabled. Change its role in Agents settings to permit explicit edits.\n";goto done;}
+ if(strstr(arg,"\\u0000"))goto done;
+ json=cJSON_ParseWithOpts(arg,NULL,1);
+ if(!cJSON_IsObject(json) || cJSON_GetArraySize(json)!=3)goto done;
+ file=cJSON_GetObjectItemCaseSensitive(json,"file");find=cJSON_GetObjectItemCaseSensitive(json,"find");
+ replace=cJSON_GetObjectItemCaseSensitive(json,"replace");
+ if(!cJSON_IsString(file) || !cJSON_IsString(find) || !cJSON_IsString(replace) || !*find->valuestring)goto done;
+ message="Edit denied. Choose an existing source file inside this project; guidance and configuration stay protected.\n";
+ if(!project_source_allowed(file->valuestring))goto done;
+ message="Use ASCII find/replace strings, each at most 4096 characters. Other file bytes are preserved.\n";
+ if(strlen(find->valuestring)>4096 || strlen(replace->valuestring)>4096 ||
+    !tiny_edit_ascii(find->valuestring) || !tiny_edit_ascii(replace->valuestring))goto done;
+ before=read_text(file->valuestring,SOURCE_LIMIT);
+ message="Source missing, binary, unreadable or larger than 32 KiB.\n";if(!before)goto done;
+ hit=strstr(before,find->valuestring);message="Find text must match exactly once. No file was changed.\n";
+ if(!hit || strstr(hit+1,find->valuestring))goto done;
+ length=strlen(before)-strlen(find->valuestring)+strlen(replace->valuestring);
+ message="Replacement would exceed the 32 KiB source limit.\n";if(length>SOURCE_LIMIT)goto done;
+ after=malloc(length+1);message="Not enough memory for this edit.\n";if(!after)goto done;
+ prefix=hit-before;memcpy(after,before,prefix);strcpy(after+prefix,replace->valuestring);
+ strcat(after,hit+strlen(find->valuestring));
+ message="Edit cancelled before saving.\n";if(cancel_requested())goto done;
+ check=read_text(file->valuestring,SOURCE_LIMIT);message="Source changed during the edit; retry after reviewing it.\n";
+ if(!check || strcmp(check,before))goto done;
+ message="Edit could not be recorded. Check pending review conflicts, storage and file permissions.\n";
+ if(!review_write("",file->valuestring,after))goto done;
+ ok=1;message="Applied one literal replacement. Open Review agent changes to inspect or revert it. No build or command was run.\n";
+done:
+ *answer=tiny_copy(message,256);free(before);free(after);free(check);cJSON_Delete(json);return ok;
+}
 /* 0: use Tiny inference, 1: local operation succeeded, -1: failed.
  * Only explicit slash commands invoke tools. Ordinary questions stay with Tiny. */
-static int tiny_local(const char *task)
+static int tiny_local_access(const char *task,int readonly)
 {
  char command[32],*arg,*answer=NULL,*line;size_t n;int ok=1,remember=1;
  if(!task)return 0;while(isspace((unsigned char)*task))task++;
  if(*task!='/')return 0;
  n=strcspn(task," \t\r\n");if(n>=sizeof(command))return -1;
  memcpy(command,task,n);command[n]=0;task+=n;while(isspace((unsigned char)*task))task++;
+ if(strlen(task)>8192){puts("Tiny command exceeds 8192 characters; shorten it before retrying.");return -1;}
  arg=tiny_copy(task,8192);if(!arg)return -1;n=strlen(arg);while(n && isspace((unsigned char)arg[n-1]))arg[--n]=0;
  if(!strcmp(command,"/help"))answer=tiny_copy(
-  "Tiny local commands:\n/docs topic - search installed guide\n/files - list project sources\n/read path - read a project file (read-only)\n/history - recent saved conversation\n/recall words - search saved context\n/remember note - save a note (4096 characters total)\n/forget - clear Tiny memory; transcript remains\n/agents - list handoff IDs\n/handoff ID request - send request and recent context to that host agent\nOrdinary short questions use Tiny 2.1 (72 ASCII characters).\n",1024);
+  "Tiny local commands:\n/docs topic - search installed guide\n/files - list project sources\n/read path - read a project file\n/edit {\"file\":\"main.c\",\"find\":\"old\",\"replace\":\"new\"} - one exact replacement; writable profile required\n/history - recent saved conversation\n/recall words - search saved context\n/remember note - save a note (4096 characters total)\n/forget - clear Tiny memory; transcript remains\n/agents - list handoff IDs\n/handoff ID request - send request and recent context to that host agent\nOrdinary short questions use Tiny 2.1 (72 ASCII characters).\n",1024);
  else if(!strcmp(command,"/docs"))answer=*arg?tiny_docs(arg):tiny_copy("Usage: /docs topic\n",64);
  else if(!strcmp(command,"/files") && !*arg)answer=list_project_sources();
  else if(!strcmp(command,"/read")) {
@@ -158,6 +203,7 @@ static int tiny_local(const char *task)
    else {answer=tiny_copy("File missing, binary, unreadable or larger than 32 KiB.\n",128);ok=0;}
   }else {answer=tiny_copy("Read denied. Use a source or guidance file inside this project.\n",128);ok=0;}
  }
+ else if(!strcmp(command,"/edit"))ok=tiny_edit(arg,readonly,&answer);
  else if((!strcmp(command,"/history") && !*arg) || !strcmp(command,"/recall")) {answer=tiny_recall(arg);remember=0;}
  else if(!strcmp(command,"/remember")) {
   cJSON *m=tiny_memory();remember=0;
@@ -191,7 +237,7 @@ static int tiny_local(const char *task)
   }else puts("Handoff not started. Use /agents, then /handoff ID request (up to 3000 characters). Check Tiny memory with /history.");
   free(context);free(r);free(arg);return rc? -1:1;
  }
- else {answer=tiny_copy("Unknown Tiny command or arguments. Use /help. Project access is read-only.\n",160);ok=0;}
+ else {answer=tiny_copy("Unknown Tiny command or arguments. Use /help. Only explicit /edit commands can change sources.\n",160);ok=0;}
  if(!answer){puts("Tiny local operation failed (file or memory unavailable).");free(arg);return -1;}
  printf("%s\n",answer);
  /* Reconstruct the user command without using any retrieved text as commands. */

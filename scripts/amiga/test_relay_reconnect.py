@@ -8,6 +8,21 @@ from unittest.mock import patch
 import codex_relay as relay
 from test_codex_relay import job
 import json
+from types import SimpleNamespace
+
+class PollBridge:
+    def __init__(self):
+        self.root = "DH0:Fixture/Relay"
+        self.lock = asyncio.Lock()
+        self.session = SimpleNamespace(uncertain=False)
+    def path(self, name): return self.root+"/"+name
+    async def shell(self, script): pass
+    async def remove(self, *names): pass
+    async def write(self, *args): pass
+    async def verify_file(self, *args): pass
+    async def entries(self): return {"request.json": 1}
+    async def read_file(self, name, entries): return await self.read(name)
+
 
 class ReconnectTests(unittest.IsolatedAsyncioTestCase):
     async def test_connection_cleanup_on_initialize_failure(self):
@@ -29,8 +44,8 @@ class ReconnectTests(unittest.IsolatedAsyncioTestCase):
     async def test_reconnect_does_not_replay_interrupted_job(self):
         connections = []; calls = []; delays = []; reads = 0
         first = job(); second = job(); second['id'] = '12345678-12345679-1234'
-        class Bridge:
-            def __init__(self, *args): self.number = len(connections); connections.append(self)
+        class Bridge(PollBridge):
+            def __init__(self, *args): super().__init__(); self.number = len(connections); connections.append(self)
             async def __aenter__(self):
                 if self.number == 0: raise ConnectionRefusedError('fixture address')
                 return self
@@ -48,8 +63,10 @@ class ReconnectTests(unittest.IsolatedAsyncioTestCase):
             if data['id'] == first['id']:
                 raise ExceptionGroup('opaque transport wrapper', [ConnectionError('PRIVATE_FIXTURE_TOKEN')])
             return True
-        async def sleep(delay): delays.append(delay)
+        original_sleep = asyncio.sleep
+        async def sleep(delay): delays.append(delay); await original_sleep(0)
         args = relay.parser().parse_args([])
+        temp = tempfile.TemporaryDirectory(); self.addCleanup(temp.cleanup); args.state_dir = Path(temp.name)
         output = io.StringIO()
         with patch.object(relay, 'Bridge', Bridge), patch.object(relay, 'dispatch_job', dispatch), patch.object(relay.asyncio, 'sleep', sleep), redirect_stdout(output):
             with self.assertRaises(asyncio.CancelledError): await relay.serve(args)
@@ -103,14 +120,15 @@ class ReconnectTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await relay.serve(args), 1)
 
     async def test_invalid_request_stops_instead_of_retrying(self):
-        class Invalid:
-            def __init__(self, *args): pass
+        class Invalid(PollBridge):
+            def __init__(self, *args): super().__init__()
             async def __aenter__(self): return self
             async def __aexit__(self, *args): pass
             async def release_if_idle(self): return True
             async def read(self, name): return '{}'
-        with patch.object(relay, 'Bridge', Invalid):
-            with self.assertRaises(ValueError): await relay.serve(relay.parser().parse_args([]))
+        with tempfile.TemporaryDirectory() as directory, patch.object(relay, 'Bridge', Invalid):
+            args = relay.parser().parse_args([]); args.state_dir = Path(directory)
+            with self.assertRaises(ValueError): await relay.serve(args)
 
     def test_error_classification(self):
         import httpx

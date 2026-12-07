@@ -128,8 +128,13 @@ an unauthenticated DevBench bridge to the public internet.
 
 1. Open **Settings > Agents / CLI / Scripts**.
 2. Choose **Add Codex**, **Add Claude** or **Add Cursor**.
-3. Set **Model**, file access, and the relay call limit. Save or Use.
+3. Set **Model**, **Effort** (Codex/Claude), file access, and the relay call limit. Save or Use.
 4. Select that profile beneath the task composer and send with Tab.
+
+Effort is sent per run, including resumed conversations. Codex validates the
+selected level against `model/list`; Claude passes it to `--effort` and its
+per-process effort environment setting. Default clears a prior override.
+Claude model/account caps can apply. See [effort choices and compatibility](agents-and-mcp.md#reasoning-effort).
 
 The existing profile labels say **on Mac**; they also route to a Windows proxy.
 History is separate by task, profile and provider for Claude/Cursor. Changing
@@ -167,7 +172,10 @@ standalone cloud authentication is added to the Amiga.
 
 ## Build and test
 
-Use Python 3.14 or later on the target OS:
+Use Python 3.14 on the target OS, matching the build workflow. The build script
+rejects other interpreter versions: a local Python 3.15 frozen build started
+but failed when the adapter first created an asynchronous thread pool. Source
+execution succeeding is not sufficient evidence that a frozen runtime works.
 
 ```sh
 python -m pip install -r scripts/proxy/requirements.txt
@@ -176,7 +184,9 @@ python scripts/proxy/build.py
 ```
 
 Run `scripts/proxy/smoke_bundle.py` with the built executable path. This checks
-Qt startup, a synthetic screenshot and real bundled stdio MCP communication.
+thread-pool creation, Qt startup, a synthetic screenshot and real bundled
+stdio MCP communication. `scripts/proxy/accept_pi_adapter.py` additionally
+checks the bundled Pi adapter's offline startup and local Host/Origin restrictions.
 The GitHub workflow runs these checks on macOS and Windows. It uses synthetic
 data, needs no cloud secrets and does not contact an Amiga.
 
@@ -198,7 +208,9 @@ through the existing mailbox; bridge latency determines the visible cadence.
 Pending text is flushed before tool start markers and completion. The
 transcript includes a marker when each Amiga tool returns, including failed
 compiler results; a returned tool does not by itself mean a successful build.
-The CLI panel shows native tool activity while the worker is running.
+The Activity and Build / CLI views show native tool activity while the worker
+is running. In the interactive CLI candidate, those logs stay separate from
+the persistent Shell below Files.
 
 Replies wrap to the activity pane width. Activity opens at the latest line
 and follows new output automatically. Selecting text temporarily holds
@@ -235,3 +247,11 @@ Stop the proxy, then choose Recovery to inspect gateway state, enable it after
 explicit Workbench inspection, or release the proxy's own verified-idle
 reservation. Other clients' reservations are left alone. See the
 [recovery controls and limitations](follow-up-messages.md).
+
+## Discover and pair an Amiga
+
+The **Find and pair an Amiga** button opens a setup window with nearby Bonjour
+gateways and the saved Pi/Tailscale connection. Select a gateway, request Read
+only or Read and control, and compare the displayed code with the Amiga's
+Paired clients page before approval. Existing grants are preserved. First-time
+computers still require verified SSH setup. See [discovery and pairing](mcp-pairing.md#find-and-pair-from-the-proxy).

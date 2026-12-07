@@ -35,6 +35,7 @@ struct Library *DiskfontBase;
 struct ExpansionBase *ExpansionBase;
 static struct TextFont *bodyfont,*codefont;
 #include "model.h"
+#include "telemetry.h"
 #include "monitor.h"
 #include "services.h"
 static Object *app,*win,*list,*detail,*summary,*status,*servlist,*arminfo,*zzbutton;
@@ -85,20 +86,22 @@ static void armreport(void)
 }
 static void makereport(void)
 {
- int i; char cpu[16];
+ int i; char cpu[16],busy[16],rest[16],duration[40];
  snapshot();
  printf("Termic Process Monitor 0.2.5 Beta: statistical VBlank estimate\n");
  printf("CPU: %s detected. TF4060 is the configured board, not independently detected.\n",
   SysBase->AttnFlags & AFF_68060 ? "68060" : "not identified as 68060");
  printf("Window %lu seconds; samples %lu; idle %lu; unassigned %lu\n",ticks,totalhits,idlehits,losthits);
- if(totalhits) printf("Busy %lu%% idle %lu%%\n",percent(totalhits-idlehits,totalhits),percent(idlehits,totalhits));
- else puts("CPU N/A (zero samples)");
+ sample_text(totalhits,idlehits,SysBase->VBlankFrequency,busy,rest,duration);
+ printf("Busy %s idle %s; observed span %s\n",busy,rest,duration);
+ puts(metric_sources);
  printf("Chip free/total %lu/%lu; Fast %lu/%lu\n",AvailMem(MEMF_CHIP),AvailMem(MEMF_CHIP|MEMF_TOTAL),AvailMem(MEMF_FAST),AvailMem(MEMF_FAST|MEMF_TOTAL));
  for(i=0;i<rowcount;++i) {
   if(totalhits) sprintf(cpu,"%lu%%",percent(rows[i].hits,totalhits)); else strcpy(cpu,"N/A");
   printf("%08lx %s | %s state=%u pri=%d stack=%lu tracked(partial)=%lu%s CPU=%s\n",
    (ULONG)rows[i].task,rows[i].name,rows[i].command,rows[i].state,rows[i].pri,
    rows[i].stack,rows[i].tracked,rows[i].clipped ? "+" : "",cpu);
+  printf("  Signals received=%08lx wait=%08lx (masks)\n",rows[i].received,rows[i].waiting);
  }
  for(i=0;i<nservices;++i)printf("Service %s | port %s | %s | required ports: %s\n",services[i].name,services[i].port,portexists(services[i].port) ? "present" : "absent",*services[i].deps ? services[i].deps : "none declared");
  puts(armtext);
@@ -318,7 +321,7 @@ static int activity_order(const void *a,const void *b)
 static void refresh(void)
 {
  LONG active=-1;Row selected;BOOL have=FALSE;int i,newactive=-1;char cpu[16];
- ULONG chip,ctotal,fast,ftotal,rate;char duration[40];
+ ULONG chip,ctotal,fast,ftotal,rate;char duration[40],busy[16],rest[16];
  GetAttr(MUIA_List_Active,list,(ULONG *)&active);
  if(active>=0 && active<rowcount){selected=rows[active];have=TRUE;}
  if(!synthetic && !paused && !reorder_only)snapshot();
@@ -329,6 +332,7 @@ static void refresh(void)
    rows[i].task=(struct Task *)(0x1000UL+i*0x100);rows[i].stack=32768;
    rows[i].tracked=65536UL*(i+1);rows[i].hits=10*(i+1);rows[i].type=NT_PROCESS;
    rows[i].state=i==1 ? TS_READY : TS_WAIT;rows[i].pri=i-1;
+   rows[i].received=0x1000;rows[i].waiting=0x2000;
   }
   totalhits=100;idlehits=40;
  }
@@ -356,12 +360,11 @@ static void refresh(void)
  else {chip=AvailMem(MEMF_CHIP);ctotal=AvailMem(MEMF_CHIP|MEMF_TOTAL);
        fast=AvailMem(MEMF_FAST);ftotal=AvailMem(MEMF_FAST|MEMF_TOTAL);}
  rate=synthetic ? 50 : SysBase->VBlankFrequency;
- if(rate && totalhits)sprintf(duration,"%lu.%02lu s",totalhits/rate,(totalhits%rate)*100/rate);
- else strcpy(duration,"N/A");
- sprintf(summarytext,"%sChip free/total: %lu/%lu KiB    Fast: %lu/%lu KiB\nCPU %s, statistical %s: busy %lu%%, idle %lu%%\nSample interval: %s, samples: %lu, unassigned: %lu%s",
+ sample_text(totalhits,idlehits,rate,busy,rest,duration);
+ sprintf(summarytext,"%sChip free/total: %lu/%lu KiB    Fast: %lu/%lu KiB\nCPU %s, statistical %s: busy %s, idle %s\nObserved span: %s, samples: %lu, unassigned: %lu%s",
   synthetic ? "SYNTHETIC DATA. " : "",chip/1024,ctotal/1024,fast/1024,ftotal/1024,
   synthetic ? "example 68060" : (SysBase->AttnFlags & AFF_68060 ? "68060 (TF4060 target)" : "68k (model unspecified)"),
-  totalhits ? "estimate" : "N/A",percent(totalhits-idlehits,totalhits),percent(idlehits,totalhits),
+  totalhits ? "estimate" : "N/A",busy,rest,
   duration,totalhits,losthits,snapshot_clipped ? "; list clipped" : "");
  SetAttrs(summary,MUIA_Text_Contents,summarytext,TAG_DONE);servicedisplay();
 }
@@ -376,9 +379,9 @@ static void details(void)
    if(portrow(services[i].port,&owner) && same(r,&owner)) {
     copystr(deps,*services[i].deps ? services[i].deps : "none declared",sizeof(deps));break;
    }
-  sprintf(detailtext,"Task: %.79s (%08lx)\nExecutable: %.255s\nStack: %lu bytes. Tracked allocation: %lu%s bytes (partial). State: %s; priority: %d.\nDeclared required ports: %.255s",
+  sprintf(detailtext,"Task: %.79s (%08lx)\nExecutable: %.255s\nStack capacity: %lu bytes. Tracked: %lu%s bytes (partial). State: %s; priority: %d.\nSignals received: %08lx; waiting: %08lx (hex masks).\nDeclared required ports: %.255s",
    r->name,(ULONG)r->task,*r->command ? r->command : "unavailable (Exec task or no CLI)",r->stack,r->tracked,
-   r->clipped ? "+" : "",statename(r->state),r->pri,deps);
+   r->clipped ? "+" : "",statename(r->state),r->pri,r->received,r->waiting,deps);
  }
  SetAttrs(detail,MUIA_Text_Contents,detailtext,TAG_DONE);
 }
@@ -426,6 +429,7 @@ static int gui(void)
  DiskfontBase=OpenLibrary("diskfont.library",37);
  root=MUI_NewObject(MUIC_Group,MUIA_Font,bodyfont ? (ULONG)bodyfont : MUIV_Font_Normal,TAG_DONE);if(!root)goto done;
  summary=textobject("");if(!child(root,summary))goto done;
+ SetAttrs(summary,MUIA_ShortHelp,metric_sources,TAG_DONE);
  list=process_list();
  if(!list)goto done;
  lv=MUI_NewObject(MUIC_Listview,MUIA_Listview_List,list,TAG_DONE);

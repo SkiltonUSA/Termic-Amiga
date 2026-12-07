@@ -56,6 +56,40 @@ int main(void){
                 str(c),'-o',str(binary)],check=True)
             subprocess.run([str(binary)],check=True)
 
+    def test_measurement_labels_and_empty_intervals(self):
+        source = r'''#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+#include <assert.h>
+typedef unsigned long ULONG;
+typedef int BOOL;
+#define TRUE 1
+#define FALSE 0
+#include "model.h"
+#include "telemetry.h"
+int main(void) {
+ char busy[16],idle[16],span[40];
+ (void)contains;(void)parse_service;
+ sample_text(0,0,50,busy,idle,span);
+ assert(!strcmp(busy,"N/A") && !strcmp(idle,"N/A") && !strcmp(span,"N/A"));
+ sample_text(75,25,50,busy,idle,span);
+ assert(!strcmp(busy,"66%") && !strcmp(idle,"33%") && !strcmp(span,"1.50 s"));
+ sample_text(50,50,0,busy,idle,span);
+ assert(!strcmp(busy,"0%") && !strcmp(idle,"100%") && !strcmp(span,"N/A"));
+ sample_text(1,2,50,busy,idle,span);assert(!strcmp(busy,"N/A"));
+ sample_text(0xffffffffUL,0,60,busy,idle,span);
+ assert(!strcmp(busy,"100%") && !strcmp(span,"71582788.25 s"));
+ assert(strstr(metric_sources,"not exact CPU time") && strstr(metric_sources,"hex"));
+ return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as d:
+            c=Path(d)/'metrics.c';binary=Path(d)/'metrics';c.write_text(source)
+            subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror',
+                '-fsanitize=address,undefined','-I',str(ROOT/'amiga/apps/process-monitor'),
+                str(c),'-o',str(binary)],check=True)
+            subprocess.run([str(binary)],check=True)
+
     def test_restart_lifecycle_and_stream_ownership(self):
         source = r'''
 #include <stdint.h>

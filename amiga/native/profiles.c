@@ -1,7 +1,12 @@
 #include "profiles.h"
 #include "native.h"
+#include "workspace.h"
 #include "vendor/cJSON.h"
 #include <ctype.h>
+#include <errno.h>
+#if defined(__AMIGA__) || defined(__VBCC__)
+#include <proto/dos.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +50,11 @@ static int single(const char *s)
     return 1;
 }
 int profile_is_relay(int kind) { return kind >= 5 && kind <= 7; }
+const char *profile_effort(int effort)
+{
+    static const char *values[]={"","low","medium","high","xhigh","max","ultra"};
+    return effort>=0 && effort<=6?values[effort]:"";
+}
 const char *profile_provider(int kind)
 {
     return kind == 6 ? "claude" : kind == 7 ? "cursor" : "codex";
@@ -69,13 +79,21 @@ void profile_session(const struct AgentProfile *p, char *out)
         sprintf(out, "s%d-%08lx%08lx.txt", p->kind, hi, lo);
     }
 }
+int profile_hook_valid(const char *path)
+{
+    const char *p,*ext;if(!path)return 0;if(!*path)return 1;
+    if(!agent_source_name(path))return 0;
+    for(p=path;*p;p++)if((unsigned char)*p>126)return 0;
+    ext=strrchr(path,'.');return ext && (!strcmp(ext,".rexx") || !strcmp(ext,".rx") || !strcmp(ext,".py"));
+}
 int profile_valid(const struct AgentProfile *p)
 {
     const char *s = p->id, *e;
     if (!*s || !*p->name || p->kind < 0 || p->kind > PROFILE_TINY || p->steps < 1 || p->steps > 32 ||
         p->tokens < 256 || p->tokens > 16384 || p->visible < 0 || p->visible > 1 ||
         p->readonly < 0 || p->readonly > 1 || p->resume < 0 || p->resume > 1 || p->usage < 0 ||
-        p->usage > 1)
+        p->usage > 1 || p->advice<0 || p->advice>1 || (p->advice && p->kind!=5 && p->kind!=6) || p->fork<0 || p->fork>1 || (p->fork && p->kind!=5 && p->kind!=6) || p->effort < 0 || p->effort > 6 ||
+        (p->effort && p->kind!=5 && p->kind!=6) || (p->kind==6 && p->effort>5))
         return 0;
     while (*s)
     {
@@ -83,12 +101,14 @@ int profile_valid(const struct AgentProfile *p)
             return 0;
         s++;
     }
+    if(!profile_hook_valid(p->before_hook) || !profile_hook_valid(p->after_hook))return 0;
     if (!single(p->name) || !single(p->model) || !single(p->command) || !single(p->args) ||
         !single(p->yolo) || !single(p->resume_args) || strpbrk(p->command, "\"*`$;<>|"))
         return 0;
     for (s = p->model; *s; s++)
         if (isspace((unsigned char)*s))
             return 0;
+    for(s=p->instructions;*s;s++)if(((unsigned char)*s<32 && *s!='\n' && *s!='\t') || (unsigned char)*s==127)return 0;
     /* One NAME=value per line; values never become shell source. */
     for (s = p->env; *s; s = *e ? e + 1 : e)
     {
@@ -112,6 +132,21 @@ int profile_valid(const struct AgentProfile *p)
                 return 0;
     }
     return 1;
+}
+/* Presets preserve identity, model and credentials. */
+int profile_preset(struct AgentProfile *p,int preset)
+{
+ if(!p || preset<0 || preset>2 || (p->kind!=0 && p->kind!=5 && p->kind!=6))return 0;
+ p->readonly=preset==0;p->steps=preset==0?8:preset==1?16:32;p->resume=1;
+ p->effort=p->kind==0?0:preset==0?1:preset==1?2:3;
+ return 1;
+}
+char *profile_instructions(const struct AgentProfile *p,const char *base)
+{
+ const char *extra=(p->kind==0 || profile_is_relay(p->kind))?p->instructions:"";
+ size_t n=strlen(base)+strlen(extra)+80;char *text=malloc(n);
+ if(text)snprintf(text,n,"%s%s%s",base,*extra?"\nProfile defaults (current task takes precedence):\n":"",extra);
+ return text;
 }
 int profile_find(const struct AgentProfiles *p, const char *id)
 {
@@ -206,6 +241,26 @@ int profiles_parse(struct AgentProfiles *p, const char *json)
     a->f = v->valueint;
         INT_FIELDS(READINT)
 #undef READINT
+        /* Optional fields preserve old registries. */
+        v=cJSON_GetObjectItemCaseSensitive(row,"instructions");
+        if(v) {
+            if(!cJSON_IsString(v) || strlen(v->valuestring)>=sizeof(a->instructions))goto done;
+            strcpy(a->instructions,v->valuestring);
+        }
+        v=cJSON_GetObjectItemCaseSensitive(row,"before_hook");
+        if(v){if(!cJSON_IsString(v) || strlen(v->valuestring)>=sizeof(a->before_hook))goto done;strcpy(a->before_hook,v->valuestring);}
+        v=cJSON_GetObjectItemCaseSensitive(row,"after_hook");
+        if(v){if(!cJSON_IsString(v) || strlen(v->valuestring)>=sizeof(a->after_hook))goto done;strcpy(a->after_hook,v->valuestring);}
+        v=cJSON_GetObjectItemCaseSensitive(row,"advice");
+        if(v){if(!cJSON_IsNumber(v) || v->valuedouble!=v->valueint)goto done;a->advice=v->valueint;}
+        v=cJSON_GetObjectItemCaseSensitive(row,"fork");
+        if(v){if(!cJSON_IsNumber(v) || v->valuedouble!=v->valueint)goto done;a->fork=v->valueint;}
+        /* Missing in older registries: retain the provider's default. */
+        v = cJSON_GetObjectItemCaseSensitive(row, "effort");
+        if(v) {
+            if(!cJSON_IsNumber(v) || v->valuedouble!=v->valueint)goto done;
+            a->effort=v->valueint;
+        }
         if (!profile_valid(a) || profile_find(tmp, a->id) >= 0)
             goto done;
         tmp->count = ++i;
@@ -251,6 +306,12 @@ char *profiles_json(const struct AgentProfiles *p)
         }
 #define WRITESTR(f) cJSON_AddStringToObject(row, #f, a->f);
         STR_FIELDS(WRITESTR)
+        cJSON_AddNumberToObject(row, "effort", a->effort);
+        cJSON_AddNumberToObject(row,"fork",a->fork);
+        cJSON_AddNumberToObject(row,"advice",a->advice);
+        cJSON_AddStringToObject(row,"instructions",a->instructions);
+        cJSON_AddStringToObject(row,"before_hook",a->before_hook);
+        cJSON_AddStringToObject(row,"after_hook",a->after_hook);
 #undef WRITESTR
 #define WRITEINT(f) cJSON_AddNumberToObject(row, #f, a->f);
         INT_FIELDS(WRITEINT)
@@ -305,16 +366,45 @@ void profile_select_override(const char *id)
     *selected_override=0;
     if(id && strlen(id)<sizeof(selected_override))strcpy(selected_override,id);
 }
+int profile_workspace_model(struct AgentProfile *p)
+{
+    char *raw,old[128];
+    cJSON *root,*id,*model;int ok=1;
+#if defined(__AMIGA__) || defined(__VBCC__)
+    BPTR probe=Lock((STRPTR)TERMIC_PROJECT ".agent-model.json",ACCESS_READ);
+    if(!probe)return IoErr()==ERROR_OBJECT_NOT_FOUND;
+    UnLock(probe);
+#else
+    FILE *probe=fopen(TERMIC_PROJECT ".agent-model.json","rb");
+    if(!probe)return errno==ENOENT;
+    fclose(probe);
+#endif
+    raw=read_text(TERMIC_PROJECT ".agent-model.json",512);
+    if(!raw)return 0;
+    root=cJSON_Parse(raw);free(raw);
+    id=cJSON_GetObjectItem(root,"profile");model=cJSON_GetObjectItem(root,"model");
+    if(!cJSON_IsString(id) || !cJSON_IsString(model))ok=0;
+    else if(!strcmp(id->valuestring,p->id)) {
+        if(strlen(model->valuestring)>=sizeof(p->model))ok=0;
+        else {
+            strcpy(old,p->model);strcpy(p->model,model->valuestring);
+            if(!profile_valid(p) || (p->kind==PROFILE_TINY && strcmp(p->model,"tiny-2.1"))) {
+                strcpy(p->model,old);ok=0;
+            }
+        }
+    }
+    cJSON_Delete(root);return ok;
+}
 int profile_selected(struct AgentProfiles *p)
 {
-    if(*selected_override)return profile_find(p,selected_override);
-    char *id = read_text(TERMIC_PROJECT "agent-profile", 31);
-    int i;
-    if (!id)
-        return profile_find(p, PROFILE_DEFAULT);
-    id[strcspn(id, "\r\n")] = 0;
-    i = profile_find(p, id);
-    free(id);
+    char *id=NULL;int i;
+    if(*selected_override)i=profile_find(p,selected_override);
+    else {
+        id=read_text(TERMIC_PROJECT "agent-profile",31);
+        if(id)id[strcspn(id,"\r\n")]=0;
+        i=profile_find(p,id?id:PROFILE_DEFAULT);free(id);
+    }
+    if(i>=0 && !profile_workspace_model(&p->items[i]))return -1;
     return i;
 }
 int profile_command(const struct AgentProfile *p, int yolo, int resume, char *out,

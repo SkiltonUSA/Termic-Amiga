@@ -8,7 +8,7 @@ static char board_paths[MAX_ITEMS][PATH_SIZE],board_selection[PATH_SIZE];
 static int board_rows[6][MAX_ITEMS],board_counts[6];
 static const char *board_names[]={"Backlog","Needs attention","Working","Review","Done","Archived"};
 static const char *board_colors[]={"234D70","7A3900","006070","593180","205E35","40474D"};
-static const char *board_projects[]={"All projects","Current project",NULL};
+static const char *board_projects[]={"All Workspaces","Current Workspace",NULL};
 static const char *queue_limits[]={"1 worker","2 workers","3 workers","4 workers",NULL};
 static const char *queue_names[]={"Queued","Working","Needs attention","Finished","Cancelled"};
 /* Board-local MUI pointer dragging and native drop validation.
@@ -153,12 +153,12 @@ static int board_matches(const char *text,const char *needle)
     }
     return 0;
 }
-static void board_add(const char *path,const char *project_label)
+static void board_add(const char *path,const char *project_label,int project_archived)
 {
     char p[PATH_SIZE],row[240],*name,*state;
     const char *query=(char *)value(board_search,MUIA_String_Contents);
     int col,q,running,index;
-    if(board_count>=MAX_ITEMS || !managed_path(path) || !exists(path))return;
+    if(board_count>=MAX_ITEMS || !managed_path(path) || !exists(path) || navigation_deleted(path,0))return;
     join(p,path,"name.txt");name=read_value(p,120);
     join(p,path,"state.txt");state=read_value(p,32);
     if(!board_matches(name?name:path,query) && !board_matches(project_label,query))goto done;
@@ -167,6 +167,7 @@ static void board_add(const char *path,const char *project_label)
         int j;for(j=0;j<16;j++)if(jobs[j].active && !strcmp(jobs[j].path,path))running=1;
     }
     col=board_column(state,running,q>=0 && task_flow.items[q].state==FLOW_QUEUED);
+    if(project_archived && !running && !(q>=0 && task_flow.items[q].state==FLOW_QUEUED))col=BOARD_ARCHIVED;
     if(q>=0 && task_flow.items[q].state==FLOW_QUEUED)
         snprintf(row,sizeof(row),"#%d %.70s | %.60s",q+1,name?name:"Main workspace",project_label);
     else snprintf(row,sizeof(row),"%.80s | %.60s",name?name:"Main workspace",project_label);
@@ -181,7 +182,7 @@ done:free(name);free(state);
 }
 static void board_refresh(void)
 {
-    int i;char dir[PATH_SIZE],p[PATH_SIZE],title[64],*name;
+    int i,archived;char dir[PATH_SIZE],p[PATH_SIZE],title[64],*name;
     BPTR lock;struct FileInfoBlock *fib;
     if(!board_window || !board_visible)return;
     board_loading=1;board_count=0;board_selected=-1;
@@ -190,15 +191,17 @@ static void board_refresh(void)
         DoMethod(board_lists[i],MUIM_List_Clear);
     }
     for(i=0;i<project_count && board_count<MAX_ITEMS;i++) {
+        if(navigation_deleted(project_paths[i],1))continue;
+        archived=navigation_archived(project_paths[i],1);
         if(value(board_project,MUIA_Cycle_Active)==1 && strcmp(project,project_paths[i]))continue;
         join(p,project_paths[i],"name.txt");name=read_value(p,120);
-        board_add(project_paths[i],name?name:"Project");
+        board_add(project_paths[i],name?name:"Workspace",archived);
         join(dir,project_paths[i],"Tasks");lock=Lock((STRPTR)dir,ACCESS_READ);
         fib=AllocDosObject(DOS_FIB,NULL);
         if(lock && fib && Examine(lock,fib))while(ExNext(lock,fib) && board_count<MAX_ITEMS)
             if(fib->fib_DirEntryType>0 && fib->fib_DirEntryType!=ST_SOFTLINK &&
                strlen(dir)+strlen(fib->fib_FileName)+2<PATH_SIZE) {
-                join(p,dir,fib->fib_FileName);board_add(p,name?name:"Project");
+                join(p,dir,fib->fib_FileName);board_add(p,name?name:"Workspace",archived);
             }
         if(fib)FreeDosObject(DOS_FIB,fib);if(lock)UnLock(lock);free(name);
     }
@@ -207,7 +210,7 @@ static void board_refresh(void)
         set(board_titles[i],MUIA_Text_Contents,title);set(board_lists[i],MUIA_List_Quiet,FALSE);
     }
     set(board_detail,MUIA_Text_Contents,board_selected>=0?board_selection:
-        board_count==MAX_ITEMS?"Showing first 128 matching workspaces. Filter by project to narrow the board.":
+        board_count==MAX_ITEMS?"Showing first 128 matching workspaces. Filter by Workspace to narrow the board.":
         "Select a task. Working is based on live jobs; Review waits for your decision.");
     board_loading=0;
 }
@@ -219,7 +222,7 @@ static void queue_refresh(void)
     DoMethod(queue_list,MUIM_List_Clear);
     for(i=0;i<task_flow.count;i++) {
         join(p,task_flow.items[i].path,"name.txt");name=read_value(p,120);
-        snprintf(row,sizeof(row),"%02d  %-15s  %-5s  %s",i+1,queue_names[task_flow.items[i].state],
+        snprintf(row,sizeof(row),"%02d  %-15s  %-5s  %s",i+1,task_flow.items[i].stop_requested && task_flow.items[i].state==FLOW_RUNNING?"Stopping race":queue_names[task_flow.items[i].state],
                  task_flow.items[i].build?"Build":"Agent",name?name:task_flow.items[i].path);
         DoMethod(queue_list,MUIM_List_InsertSingle,row,MUIV_List_Insert_Bottom);free(name);
     }
@@ -229,25 +232,39 @@ static void queue_refresh(void)
        in the installed MUI. Invalidate every row after the batch completes. */
     DoMethod(queue_list,MUIM_List_Redraw,MUIV_List_Redraw_All);
     set(queue_detail,MUIA_Text_Contents,!flow_valid?"Queue file is invalid. Restore Config/queue.json.bak and restart.":
-        task_flow.paused?"Paused. Resume starts queued work. A restart or failure always pauses the queue.":
-        "Enabled. Independent tasks use the worker limit; host relay requests run one at a time.");
+        task_flow.paused?"Paused. Resume starts queued work. Failed race contenders allow their siblings to finish.":
+        "Enabled. Tasks use the worker limit; host concurrency follows the connected proxy's capacity.");
 }
 static void flow_changed(void) {board_refresh();queue_refresh();}
+static void flow_stop_races(void)
+{
+    int i;char name[40];const char *c;unsigned long hash;struct MsgPort *port;
+    for(i=0;i<task_flow.count;i++) {
+        struct FlowItem *row=&task_flow.items[i];
+        if(!row->race)continue;
+        if(row->state==FLOW_CANCELLED)queue_marker(row->path,0);
+        if(row->state!=FLOW_RUNNING || !row->stop_requested)continue;
+        hash=5381;for(c=row->path;*c;c++)hash=hash*33+(unsigned char)*c;
+        sprintf(name,"TermicJob.%08lx",hash);
+        Forbid();port=FindPort((STRPTR)name);
+        if(port)Signal(port->mp_SigTask,SIGBREAKF_CTRL_C|SIGBREAKF_CTRL_E);
+        Permit();
+    }
+}
 static void flow_completed(const char *path,int result)
 {
-    if(flow_find(&task_flow,path)>=0) {flow_finish(&task_flow,path,result);flow_persist();}
+    if(flow_find(&task_flow,path)>=0) {
+        flow_finish(&task_flow,path,result);
+        if(flow_persist())flow_stop_races();
+    }
     flow_changed();
 }
 static int flow_open_task(const char *path)
 {
-    char selected[PATH_SIZE],*sub;int i;
+    char selected[PATH_SIZE],*sub;
     if(!path || !managed_path(path) || !exists(path) || !save_current())return 0;
     strcpy(selected,path);strcpy(project,path);sub=strstr(project,"/Tasks/");if(sub)*sub=0;
-    for(i=0;i<project_count;i++)if(!strcmp(project_paths[i],project))
-        SetAttrs(projects,MUIA_NoNotify,TRUE,MUIA_List_Active,i,TAG_DONE);
-    load_tasks();
-    for(i=0;i<task_count;i++)if(!strcmp(task_paths[i],selected))
-        SetAttrs(tasks,MUIA_NoNotify,TRUE,MUIA_List_Active,i,TAG_DONE);
+    scan_tasks();navigation_expand(project,1);navigation_rebuild();
     load_workspace(selected);set(win,MUIA_Window_Activate,TRUE);return 1;
 }
 static void flow_enqueue(int build)
@@ -298,11 +315,11 @@ static void flow_startup(void)
     if(!flow_valid) {message("Queue file invalid. Restore Config/queue.json.bak and restart.");return;}
     for(i=0;i<task_flow.count;i++) {
         struct FlowItem *item=&task_flow.items[i];
-        if(!managed_path(item->path) || !exists(item->path)) {item->state=FLOW_ATTENTION;continue;}
+        if(!managed_path(item->path) || !exists(item->path)) {item->state=FLOW_ATTENTION;item->stop_requested=0;continue;}
         if(item->state==FLOW_RUNNING) {
             if(worker_registered(item->path))attach_job(item->path);
             else {
-                item->state=FLOW_ATTENTION;queue_marker(item->path,0);
+                item->state=item->stop_requested?FLOW_CANCELLED:FLOW_ATTENTION;queue_marker(item->path,0);
                 join(p,item->path,"state.txt");save_text(p,"Needs attention",32);
             }
         } else if(item->state==FLOW_QUEUED) {
@@ -311,7 +328,7 @@ static void flow_startup(void)
         }
     }
     SetAttrs(queue_limit,MUIA_NoNotify,TRUE,MUIA_Cycle_Active,task_flow.parallel-1,TAG_DONE);
-    if(task_flow.count)flow_persist();
+    if(task_flow.count && flow_persist())flow_stop_races();
     editor_readonly(source,!source_loaded || busy(current));
     editor_readonly(prompt,!prompt_loaded || busy(current));
     if(any_jobs())arm_timer();
@@ -366,10 +383,12 @@ static int flow_build_windows(void)
 }
 static void board_set_state(const char *task,int column)
 {
-    char path[PATH_SIZE];const char *state;
-    if(!managed_path(task) || !exists(task)) {
-        set(board_detail,MUIA_Text_Contents,"Task no longer exists in a managed project.");return;
+    char path[PATH_SIZE],parent[PATH_SIZE],*sub;const char *state;
+    if(!task || strlen(task)>=sizeof(parent) || !managed_path(task) || !exists(task)) {
+        set(board_detail,MUIA_Text_Contents,"Task no longer exists in a managed Workspace.");return;
     }
+    strcpy(parent,task);sub=strstr(parent,"/Tasks/");if(sub)*sub=0;
+    if(navigation_archived(parent,1)){set(board_detail,MUIA_Text_Contents,"Restore this Workspace from the Workspace menu before changing its task columns.");return;}
     state=board_drop_state(column,busy(task));
     if(!state) {
         set(board_detail,MUIA_Text_Contents,"Queued/running tasks cannot move. Working is assigned by a live job.");return;

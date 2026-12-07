@@ -58,7 +58,7 @@ if len(sys.argv)>1 and sys.argv[1]=='--server':
     @mcp.tool()
     def amiga_write_file(path:str,offset:int,hex_data:str)->str:
         assert reserved[0]
-        assert path.startswith(root+'/') and path.endswith('.in.tmp')
+        assert path.startswith(root+'/') and (path.endswith('.in.tmp') or path==root+'/host.next.tmp')
         files[path]=files.get(path,b'')[:offset]+bytes.fromhex(hex_data)
         return 'Write command sent'
     @mcp.tool()
@@ -70,11 +70,23 @@ if len(sys.argv)>1 and sys.argv[1]=='--server':
         return f'File: {path}\nCRC32: {zlib.crc32(raw):08X}\nSize: {len(raw)} bytes'
     @mcp.tool()
     def amiga_run_script(script:str,timeout:int=10)->str:
+        if 'Rename Termic:Relay/host.next Termic:Relay/host.json' in script:
+            current,previous,pending=('Termic:Relay/'+n for n in ('host.json','host.prev','host.next'))
+            if current in files:
+                files.pop(previous,None);files[previous]=files.pop(current)
+            files[current]=files.pop(pending)
+            return '[OK]'
+        if script == 'FailAt 10\nIf NOT EXISTS '+root+'\n MakeDir '+root+'\nEndIf':return '[OK]'
         assert script.startswith('FailAt 10\nDelete '+root+'/')
         files.pop(script.split('Delete ',1)[1],None)
         return '[OK]'
     @mcp.tool()
     def amiga_rename(old_path:str,new_path:str)->str:
+        if new_path==root+'/host.next':
+            assert old_path==new_path+'.tmp'
+            value=json.loads(files[old_path]);assert value['protocol']==3 and 1<=value['slots']<=4
+            files[new_path]=files.pop(old_path)
+            return f'Renamed: {old_path} -> {new_path}'
         assert new_path==root+'/'+job['id']+'.in' and old_path==new_path+'.tmp'
         frame=json.loads(files.pop(old_path)); frames.append(frame)
         assert frame['id']==job['id'] and frame['seq']==len(frames)

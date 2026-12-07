@@ -1,3 +1,7 @@
 mcp==1.30.0
 PySide6-Essentials==6.12.0
 pyinstaller==6.22.3
+httpx==0.28.1
+starlette==1.10.0
+uvicorn==0.54.0
+zeroconf==0.154.0

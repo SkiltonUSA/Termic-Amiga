@@ -29,6 +29,8 @@ int main(void)
     assert(!read_preference("model", 3));
     assert(!read_preference("../private", 512));
     assert(!read_preference("Work:private", 512));
+    write_file("Config/pi-root.txt", "PI0:Termic/jobs");
+    {char *root=read_preference("pi-root.txt",384);assert(root && !strcmp(root,"PI0:Termic/jobs"));free(root);}
     write_file("Config/api-key", "synthetic-saved-key");
     write_file("Env/api-key", "synthetic-temporary-key");
     {

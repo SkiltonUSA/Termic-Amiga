@@ -1682,3 +1682,477 @@ The packaged gateway passed five-session/24-call ownership and serial routing
 checks; all 13 upstream gateway tests passed. Windows executable payloads are
 unchanged from the previously successful Windows CI build; their byte identity
 was verified when refreshing bundled documents.
+
+## Development candidate: Pi Git and bounded Tiny edits
+
+The portable suite exercises real Git branch changes, dirty-file refusal,
+committed-Pi-edit protection, merge conflicts and abort restoration in
+synthetic local repositories. No GitHub writes occur in these tests.
+The normal native build and the isolated MUI scaling fixture compile with
+VBCC. The fixture preserves unsaved buffers across the size/page matrix.
+Git and Pi utility windows have been checked at 340x280 and larger sizes.
+Screenshots stay in local evidence directories outside release staging.
+
+`accept_pi_git.py --offline` uses a disposable Pi checkout copied from the
+existing public source clone. It tests the native Init/Status/Diff/Branch/
+Checkout/Commit switches through A314, including a synthetic local commit.
+It never pushes. Default mode instead tests a public network clone and fetch;
+a disconnected Pi or DNS failure is a failed network test, not an offline pass.
+
+`accept_tiny_edits.py` uses a worker compiled with isolated `TinyConfig/`
+preferences. It checks read-only refusal, one explicit replacement, ambiguous
+match/path rejection and the on-disk before/after review records. It does not
+invoke neural inference or any provider. Portable tests additionally check
+reverting the edit, cancellation and JSON/string limits.
+
+These checks are candidate validation, not a new release or a claim that the
+remaining implementation checklist is complete. Internet-backed GitHub
+write operations and production deployment remain separate acceptance steps.
+
+After Pi Wi-Fi restoration, the default `accept_pi_git.py` passed all eight
+native operations, including a fresh public GitHub partial clone and fetch.
+The preceding full clone reached its 180-second limit; its failure is retained
+as evidence. No commits or pushes were made by the successful network test.
+The candidate now retains Git history while fetching blobs on demand. A
+portable real-Git test verifies history remains complete and current sources
+are fetched correctly without eagerly fetching historical blobs.
+
+`accept_pi.py --service --github-check --expect-github-unavailable` passed
+status, indexing, Latin-1 search and the expected authentication-check refusal
+on hardware. It does not claim a successful GitHub login. Portable tests cover
+missing CLI, API failure, cancellation, repository push permission and PR
+preflight leaving source files and commits unchanged on failure. The complete
+portable suite passes 201 tests; all seven native executables build. Credentials
+and account details are omitted from the shared authentication-check receipt.
+The updated Pi utilities window, including Check GitHub login, passed the
+native layout matrix and 340x280/680x400 captures; Git passed at 340x280/780x480.
+All four captures were inspected. Compact dialogs use native scrollbars.
+The fixture closed cleanly and released the gateway reservation.
+
+After completing device login on the Pi, `accept_pi.py --service
+--github-check` passed all four native operations: status, indexing, Latin-1
+search and an authenticated GitHub request. Its `--project-root` option lets
+acceptance use an already-mounted fixture drawer after a reboot. A separate
+Pi check verified repository push permission, Git's credential helper and
+the configured no-reply author/committer identity. An authenticated
+`git push --dry-run` also passed with the source checkout unchanged. No
+remote branch, commit or PR was created; actual push/PR acceptance remains
+pending. Device-login instructions now explain the expected missing-browser
+message on the Pi and how to finish the flow from another computer.
+
+
+## Maximized Workbench startup
+
+The native responsive-window fixture now verifies that the first window fills
+Workbench, that the native zoom gadget restores a smaller window and returns
+to the full size, and that both unsaved editors and the source cursor survive.
+The existing 320x240 through 1024x800 size/page matrix remains in place.
+`inspect_chrome.c` supports `zoom` for the paired visual captures in
+`accept_responsive_ui.py`. Capture output belongs in `.context`, never a release.
+
+Both the current feature candidate and an isolated build of the verified 0.2.5
+source with only the startup-window change passed the physical native matrix.
+The unchanged 0.2.5 source reproduced the installed executable's exact size
+and CRC32 before preparing the isolated update. All 19 portable native tests
+and the guide graph check passed. The first full-size Pi-relayed screenshot
+exceeded the 60-second client deadline; gateway recovery confirmed the fixture
+had closed successfully and the reservation was released. The complete 1920x800 capture succeeded with a bounded 180-second timeout
+and was visually inspected. Pi-backed captures can use `--pi-ssh-config`
+with the existing host adapter configuration; the image is copied through
+restricted SSH staging, not installed on the Amiga.
+
+The isolated update was installed with checksum-verified rollback copies.
+The normal Workbench launcher opened it at 1920x800; the native zoom restored
+a smaller window and returned to 1920x800. The dependency check passed.
+The program, its matching GUI source, guide and native ReadMe were updated;
+unrelated candidate features were not included in this production update.
+
+
+### Interactive CLI and optional Pi Python candidate
+
+The isolated native transport and MUI window acceptance tests passed on the
+development Amiga: persistent variables/current directory, cooked history and
+editing, Ask input, raw input, timed WaitForChar, oversized-input refusal, Stop,
+MicroPython REPL and optional Pi Python 3 REPL. The latter reported Python
+3.13.5. A314 PTY resize and interrupt, per-workspace sessions, unavailable-Pi
+checks, private FTXT paste and closing a live Pi REPL also passed. The inspected
+640x480 capture contains synthetic output only. These candidate changes have
+not replaced the production application or published release downloads.
+
+Runners: `scripts/amiga/accept_cli.py` and `accept_cli_window.py`; native fixtures:
+`tests/test_cli_session.c` and `tests/test_cli_window.c` under `amiga/native`.
+MicroPython is bundled with the application; Pi Python is optional and executes
+on the Pi using Linux paths. Presence of PI0: and C:Pi is an availability check;
+the subsequent A314 connection still has to succeed.
+
+
+### MUI Guide link activation candidate
+
+The previous reader coloured link labels but only supported navigation through
+the topic selector and Open button. The candidate makes labels clickable and
+supports Return at a link cursor, without treating plain matching text as a
+link or navigating during a drag selection. Guide selection no longer copies
+to the clipboard automatically.
+
+`amiga/native/tests/test_guide_window.c` and
+`scripts/amiga/accept_guide_window.py` passed on the physical Amiga with MUI 5
+and TextEditor 15.56: shipped Contents links, topic selector, Back, keyboard
+activation, wrapped/tab-indented text at an actual 340x280 window, scrolled
+links, plain-text clicks, drag refusal and clean window shutdown. The inspected
+640x480 capture uses an isolated documentation window. The shipped 28-node
+guide graph and link-coordinate boundaries also pass the portable sanitizer
+tests. The main installed Termic application and published downloads have not
+been replaced by this candidate.
+
+### Authenticated Pi gateway and MUI client management
+
+The development Pi gateway now wraps the existing upstream queue with MCP SDK
+OAuth/PKCE authentication. The persistent Mac adapter holds a private computer
+grant outside the repository and forwards explicit client tokens independently.
+The owner-triggered migration backed up the prior service, activated a timed
+rollback watcher and confirmed the resulting paired receipt. The full Pi Zero
+service restart took about three minutes. No second hardware backend was opened.
+
+Physical acceptance verified three concurrent authenticated MCP sessions and
+six Amiga task-inventory reads. Missing credentials at the Pi boundary and
+explicit invalid credentials through the Mac adapter returned HTTP 401.
+The gateway was idle with no reservation after verification. These are direct
+transport checks, separate from the isolated UI fixture's synthetic clients.
+
+`test_access_window.c` and `accept_access_window.py` passed approval restricted
+to read-only, decline, revoke, forget, persisted reconnect and clean shutdown
+through the real A314 owner channel. The latest 800x650 synthetic MUI screenshot
+was inspected. The fixture uses a separate access database and deliberately
+reports unavailable enforcement instead of claiming its fake clients control
+the live gateway. During the rerun, setup paused on an uncertain response before
+launch. After the owner confirmed responsive Workbench with no requester,
+inspection found no test workers. The original reservation was recovered and
+the completed run released it. Setup now records launch attempts and skips
+directory creation when the directory already exists.
+
+The portable proxy regression suite passed 127 tests. Targeted authentication,
+owner-protocol, credential, installer, rollback and native protocol checks also
+passed. A real HTTP test using the upstream gateway and simulated hardware
+verified single-operation queueing across authenticated clients, read-only
+denial, session ownership, revocation and session cleanup. All eight native
+executables rebuilt with valid Amiga Hunk headers. The 28-chapter Guide and all
+local links validated after the pairing documentation update.
+
+The updated shared CLI transport passed a further physical MUI regression:
+workspace sessions, field and keyboard input, resizing, Stop, Pi Python 3 and
+shutdown. Its 640x480 black-console capture was inspected. The Mac proxy was
+rebuilt with Python 3.14; its ad-hoc signature, Qt/thread startup, bundled stdio
+MCP worker and offline adapter checks passed. These bundled checks did not use
+Pi hardware or real credentials; live authenticated acceptance above used the
+installed source adapter.
+
+The installed gateway/adapter are upgraded; production native UI replacement,
+frozen proxy distribution, physical Windows acceptance and full-machine reboot
+testing remain separate outstanding steps. No release or repository push was
+performed for this increment. ZZ9000 computing remains deferred.
+
+## Effort selection candidate (5 December 2026)
+
+The MUI General page now selects Codex/Claude reasoning effort per profile.
+The written `accept_effort_window.py` fixture passed on MUI 5: Save, Use,
+Cancel, legacy defaults, provider-specific cycles, resize and clean shutdown.
+Its synthetic 1000x600 capture was inspected; preferences were isolated and
+production profiles/window were preserved. MUI Cycle entries are init-only,
+so provider switching uses separate cycles in a page group.
+
+All 130 portable proxy tests and 28 targeted native/profile/relay/Guide tests
+passed, including unsupported Codex effort rejection before turn creation,
+resume overrides and old-proxy capability refusal. All eight native Hunk
+binaries built. The rebuilt Mac proxy passed bundled Qt/stdio MCP smoke and
+offline frozen adapter checks. The Amiga reservation was released after the
+fixture closed. Evidence is local under `.context/features/effort/`.
+
+These are candidate builds, not a production installation or published
+release. Provider execution used simulated responses; no live billed Codex
+or Claude inference was claimed. Installed Codex model metadata and Claude
+CLI help were checked. Claude model/account caps still govern effective effort.
+Windows shares the tested proxy code but was not physically tested this turn.
+
+## Gateway discovery and pairing (5 December 2026)
+
+The new proxy wizard passed written Qt tests for discovery result merging,
+comparison-code display, approval, read-only grants, decline, cancellation,
+closing during pairing, offline handling and preserving an existing grant.
+Its synthetic screenshot was inspected. A real local multicast fixture was
+advertised, discovered and withdrawn successfully. The Pi user service is
+installed and confirms its advertisement through Avahi's established state;
+the hardware gateway was not restarted. The Mac was outside the Pi's LAN,
+so actual Pi-to-Mac multicast visibility was not claimed. Its saved Tailscale
+connection returned the correct gateway identity through pinned SSH.
+
+`accept_gateway_pairing.py` then passed against the real Pi and Amiga:
+registration and PKCE over SSH, the MUI comparison-code check and approval,
+a fresh SSH connection using the approved grant, refusal of a control request
+under read-only access, revocation rejecting the existing session, removal of
+the test client and clean owner-channel shutdown. The first run's fixture
+mistakenly wrote JSON quotes around the expected code; the MUI comparison
+correctly refused it. The harness now writes the literal code and monitors
+fixture failure while pairing is pending. That expired test registration was
+removed separately; production grants were preserved.
+
+All 136 portable proxy tests, 24 native/Tiny/Guide regression tests, bundled Mac
+Qt/stdio MCP smoke checks and the offline frozen-adapter checks passed. The
+Tiny test harness explicitly references the shared Guide hit-test helper to
+avoid an unused-function compile error in its headless translation unit.
+The rebuilt Mac app is installed with a rollback copy. It is locally ad-hoc
+signed, not Developer ID signed/notarized. Windows code is shared and covered
+by portable tests; a physical Windows install and full Pi reboot remain open.
+Evidence is under `.context/features/discovery/`, outside release staging.
+
+The native development update was subsequently installed for the next launch:
+TermicNative, TermicAgent, TermicCLI, TermicMCP, TermicStorage, TermicCheck,
+Termic.guide and ReadMe. Every staged file and promoted file passed a CRC
+comparison. Previous files remain under Program/Backup, and the before/after
+window lists matched. No running Termic window was closed or relaunched.
+The new MUI controls require saving work and reopening Termic. The final gateway
+health check reported enabled, idle, zero queued work and no reservation.
+This supersedes earlier candidate-not-installed notes for these binaries; it
+does not claim a fresh AmiPkg install, new release, or unperformed Git/race tests.
+
+## Measurements and profile defaults candidate (6 December 2026)
+
+Added an optional Metrics source/limitations panel, Exec received/waiting signal
+masks, explicit zero-sample N/A values and an observed-span label that does not
+claim wall time. The physical telemetry fixture passed sampling, selection,
+sorting, pause/resume, resizing, panel toggling and complete timer/sampler
+shutdown. Its synthetic screenshot was inspected.
+
+Added profile Review/Balanced/Deep presets, bounded per-profile default
+instructions for API/host turns and explicit task-versus-profile prompt
+insertion. Save/Use/Cancel retains its saved/temporary/draft semantics. The
+first isolated MUI run passed these functional flows and resizing. Its capture
+revealed a grey Instructions editor; the editor now joins the existing dark
+palette path at construction, and the fixture asserts that configuration.
+
+The full portable suite passed 276 tests with one skip before the final fixture
+cleanup guard. All eight native binaries built. After adding direct API
+instruction assertions and the cleanup guard, all 22 native tests passed.
+The Guide graph and five monitor tests passed. No billed provider inference
+was performed; the API integration tests use captured synthetic requests.
+
+The second profile run paused the gateway on MakeDir, before uploading or
+launching its app. No production binary was promoted. Inspection then found
+that the profile/effort/Guide/pairing fixtures did not close the embedded monitor
+timer before disposing their parent application. That cleanup is now present;
+the profile/effort completion receipt is also written after teardown. This is
+a possible cause of the later bridge failure, not a confirmed diagnosis.
+The production workspace already closes the embedded monitor correctly.
+
+After the maintainer confirmed Workbench was responsive, a second attempt
+failed at the same MakeDir. Read-only inspection through the reserved gateway
+showed a responsive Workbench and the existing completed fixture drawer.
+The captured script output explicitly reported "already exists" and return code
+10. The 33-character profile-options-window name was truncated to 30 characters,
+so successive timestamps collided. FailAt 10 then stopped the script before the
+bridge's completion sentinel, causing its uncertainty pause. This explains the
+observed pauses; the separate timer-cleanup defect was still corrected.
+
+The harness now uses a short hexadecimal nonce; portable tests verify the
+classic component-length limit and distinguish names even after truncation.
+The old reservations were recovered and released without replaying a job.
+The full portable suite subsequently passed 279 tests with one skip, including
+the new path regressions. The corrected physical profile run then passed presets,
+instructions, both prompt destinations, Save/Use/Cancel, resizing and shutdown.
+Its black Instructions editor screenshot was inspected. The gateway returned to
+enabled, idle and unreserved before installation. Evidence is local
+under `.context/features/telemetry/` and `.context/features/preferences/`.
+
+The verified development update was installed for the next launch on 6 December:
+TermicNative, TermicAgent, TermicMCP, Termic.guide and ReadMe. Every replacement
+was staged and CRC-verified before promotion, then verified again. Previous
+files remain under Program/Backup/features-1796598153. The window list was
+unchanged, no user window was closed, and all acceptance reservations were
+released. Save work and reopen Termic to load the new controls. No release,
+version bump or GitHub push was performed.
+
+
+## Combined project/task navigation — 6 December 2026
+
+The candidate replaces the separate project/task lists with a single native
+MUI list. The written `test_navigation_window.c` fixture uses isolated,
+synthetic projects and duplicate task labels, exercising selection by drawer
+path, collapse/expand without saving edits, failed-save refusal, project/task
+creation, Kanban opening, status/rename refresh, MCP refresh, all nine compact
+views, and teardown. `accept_navigation.py` drives it through the reserved
+55110 gateway, retrieves screenshots over the existing Pi relay, and injects
+real mouse and keyboard input. Recovery checkpoints avoid replaying a native
+input whose response was lost. Captures remain outside release staging.
+
+The first run passed the workspace behavior checks but stopped at a one-step
+Intuition resize assertion. The fixture now waits for MUI's compact minimum
+size recalculation and retries the requested geometry, as the existing size
+matrix fixture does. A second run passed the compact layout and buffer checks
+but caught a real disclosure-click failure that direct handler calls did not
+catch. The editor was preserved. Disclosure handling was moved from the
+window-level handler to a native Listview subclass's own handler. The third
+run passed real mouse disclosure and Right-arrow expansion, preserving the
+unsaved source and current task. Its test runner was safely resumed after a
+duplicate acknowledgement error; acknowledgement publication is now idempotent
+and has three portable regression cases. No failed candidate was installed.
+All three synthetic screenshots were inspected, including the 340x280 panel.
+The final receipt is `.context/features/navigation/physical3/passed.json`.
+
+The portable suite passed 282 tests (one skip); all eight production Hunk
+binaries built, along with the navigation, scaling, CLI, gallery, workflow
+and agent-workflow fixtures. Guide validation and native portable checks also
+passed. Local evidence is under `.context/features/navigation/`.
+
+The passing development build, `Termic.guide` and native `ReadMe` were installed
+for the next launch with per-file CRC verification. Before/after window lists
+matched; the user's running Termic was not closed. Rollback copies are under
+`Program/Backup/navigation-1796600866`; the installation receipt is
+`.context/features/navigation/native-installed/passed.json`. No new release
+was published, and no screenshots were copied into the installation.
+
+
+## Workspace organisation controls — 6 December 2026
+
+The Workspace panel (renamed from Projects & tasks) now has Active, Hidden,
+Archived, All and Trash filters. Project and Workspace menus expose Hide/Show,
+Archive/Restore and Delete/Restore from Trash. Delete is a confirmed,
+recoverable classification: files stay in place and no disk space is freed.
+Task archive interoperates with Kanban; project archive preserves child states,
+and trashed work is excluded from the board.
+
+The written `test_visibility_window.c` fixture isolates all data and tests
+persistent flags, main-workspace versus whole-project scope, failed writes and
+source saves, busy/queued children and live Shell refusal, retained unsaved
+buffers, archive/restore, Delete cancellation/confirmation, post-requester busy
+rechecks, Trash restoration, Kanban updates and 340x280 sizing. The first
+physical run passed all checks, with synthetic organisation, confirmation and
+compact screenshots inspected. A second run passed explicit project/task
+names in the requester, including native Escape cancellation. The final
+caption-only change to Workspace is included in the rebuilt binary and docs.
+
+Portable checks passed 283 tests (one skip), including filter precedence and
+Trash separation. The 23 native portable checks passed. Eight production Hunk
+binaries and the affected UI fixtures compiled. Physical evidence lives under
+`.context/features/visibility/`; no user project was hidden, archived or deleted
+by these tests. Installation is included with the Workspace creation/details update below.
+
+
+## Workspace creation and details — 6 December 2026
+
+The sidebar now uses Workspace terminology, bold headings, >/< disclosure
+arrows, indented tasks and a trailing [+] for adding a task directly to that
+Workspace. Idle Ready suffixes are omitted. The duplicate name fields and
+action rows were replaced by one bottom +, opening New Workspace / Add Task /
+Edit Selected. Double-click and Workspace/Task Edit menus open details. The
+form accepts a name, optional GitHub address, agent, task-local model and
+description. Drawer names derive from titles; edits retain paths and queue
+identity. Git preparation uses the existing Pi/A314 worker and never starts
+an AI task, pushes or imports the entire remote tree onto the Amiga.
+
+Written native coverage: `tests/test_workspace_form_window.c` and
+`scripts/amiga/accept_workspace_form.py`. Synthetic fixtures isolate preferences
+and source files. The first complete run passed URL/title behaviour, validation,
+Cancel/Escape, creation, model persistence, editing, busy/save-failure refusal,
+collisions, 340x280 resizing and shutdown; all four captures were inspected.
+The first relocated [+] real-mouse test failed before installation. Its text
+measurement used the shared RastPort's current font. Using the list object's
+font corrected its position; the third run passed the same real mouse action
+and complete flow. The fourth run passed unreadable-description
+refusal and preservation of the open source file/cursor, along with the full
+flow, real mouse action, native Escape, compact resizing and clean shutdown.
+
+Portable suite: 284 tests completed, one skipped, including
+repository/path validation and matching-profile model overrides; 24 native
+portable checks passed. Native model selection was additionally exercised by
+`test_profile_model_native.c`/`accept_profile_model.py`, without credentials or
+AI calls. Its first run caught missing-override fallback failure on the native
+stdio runtime; switching the native existence check to DOS Lock/IoErr corrected
+it. The second run passed default selection, saved overrides, profile isolation,
+invalid-model refusal and the Codex profile path. Evidence and synthetic PNGs remain in `.context/features/workspace-form/`;
+no screenshots are installed or staged as release assets. The final organisation regression run also passed. Native, Agent, MCP, Guide
+and ReadMe were CRC-verified, backed up and installed for next launch; the
+window list was unchanged. Rollback: `Program/Backup/workspace-1796607899`.
+The installation receipt is `workspace-form/native-installed/passed.json`.
+No new release or GitHub push was performed.
+
+## Git source transfer and agent controls, 6 December 2026
+
+The Pi Git worker now supports push, pull-back, merge/abort, PR merge and an
+explicit upstream remote. Source transfer is a bounded text subset, with
+byte-exact hex transport, per-file baselines, conflict preflight, recoverable
+tracked deletions and an interrupted-import journal. A real Amiga/Pi round trip
+passed Latin-1 and nested source transfer in both directions, conflict refusal,
+deletion backups and final synchronisation. Compact Git/Pi MUI acceptance
+passed; all four synthetic captures were inspected. Authenticated Pi GitHub
+push/create/merge passed against a temporary test base in PR #1. Temporary
+branches were removed and the production main branch was unchanged by the test.
+
+Native before/after ARexx hooks passed successful execution, failed-before
+refusal, changed-after refusal and read-only gating. Hooks also wrap explicit
+Tiny handoff to a host profile. Codex session fork and original-thread resume
+passed using synthetic conversations. Two real Codex turns through the Amiga
+identified a synthetic attached image and saved distinct fork session IDs.
+A first integration run found a heartbeat sequence gap: cancelling an in-flight
+heartbeat could consume a sequence number before the final reply. Heartbeats
+now drain before completion; interrupted publication leaves the mailbox broken
+instead of sending a later frame. The repeated native image/fork run passed.
+
+The profile/image MUI fixture passed Save/Use/Cancel, preset and destination
+behaviour, provider gating, hook/fork/advice persistence, two-image selection,
+third-image refusal, removal without changing the original, busy-task refusal,
+340x280 resize and clean shutdown. Synthetic profile and image captures were
+inspected and are in the documentation screenshot directory only.
+
+Optional second opinions are bounded text-only children: no files, images,
+MCP tools or recursive consultation, at most two per parent task, with timeout
+and Stop propagation. Portable isolation/cancellation tests passed. An actual
+Codex child returned a synthetic arithmetic answer and was archived afterward.
+Claude's live acceptance reached its installed CLI but was refused because the
+account's organization disables subscription access. No Claude live success is
+claimed, and no credential was copied to the Amiga.
+
+Evidence is retained locally under `.context/schedule/`: `transfer-native2`,
+`git-ui-native`, `github-pi2`, `hooks-native`, `codex-fork`, `images-codex4`,
+`agent-ui1` and `advice-host`. Fixtures use private acceptance drawers and the
+reserved 55110 gateway; the user's running Termic window remains open.
+
+The parallel/race fixture started two real native workers, observed both worker
+ports concurrently, checked independent transcripts and saved session IDs,
+completed the first task and observed automatic Stop of its sibling. Both
+workers exited and durable host claims prevented replay. A preceding run found
+a capability-publication gap: deleting host.json before rewriting it could make
+a new worker choose the legacy protocol. Publication now stages and checks the
+new record while retaining a fresh previous record across DOS renames. Native
+readers apply the same freshness limit to both records. Interruption tests and
+the repeated real scheduler/worker run passed (`race-native5`).
+
+The final native Codex integration also passed an actual `consult_agent` call
+followed by recognition of the selected synthetic image. The Amiga transcript
+contained the second-opinion return marker, correct arithmetic and both image
+colours; native completion returned zero (`advice-native`). No host credential
+was transferred. The final portable suite completed 311 tests with one skip under both Python
+3.15 and the CI-matching Python 3.14 runtime,
+and the Mac/Windows-portable proxy suite passed 153 tests.
+
+The Mac proxy was rebuilt as 0.2.5 Beta using Python 3.14, signed with Developer
+ID and hardened runtime, and passed signature, bundled GUI/MCP, legacy and
+parallel mailbox, recovery/reconnect/Start/Stop/window-close checks. The final
+app was installed with a backup and left stopped; user settings were preserved.
+It is not notarized: the configured notarization credential profile is absent.
+The local native LHA and AmiPkg candidate passed upstream schema, dependency
+order/minima, CPU floor, missing-dependency rejection and a fresh local copy
+plan. PNG exclusion and package README/licence checks passed. These are local
+development artifacts; they do not replace published 0.2.5 release bytes, and
+the official fresh target install remains pending the user's saved-work
+confirmation.
+
+The Pi worker was redeployed with the final case-collision checks and an
+automatic backup of its previous code/service unit. The installer confirmed
+that the user service is active and boot enablement is configured. This is not
+a claim that a full Pi reboot was exercised.
+
+The final Git/agent increment was CRC-verified and installed for the next
+Termic launch: Native, Agent, MCP, CLI, Storage, Check, Guide, native ReadMe and
+the root README/licence documents. The window inventory was unchanged. Each
+previous file is retained under `Program/Backup/schedule-1796614006`.
+Receipt: `.context/schedule/native-installed/passed.json`. The active Termic
+window was preserved; close/reopen after saving to load the new binaries.

@@ -2,7 +2,7 @@ TERMIC AMIGA WORKSPACE 0.2.5 BETA
 
 Native MUI development workspace for AmigaOS 3.x: projects and independent
 source-copy tasks, embedded source editing, offline Tiny and cloud agents,
-local builds, program execution, AmigaDOS commands and local Git review.
+local builds, program execution, AmigaDOS commands and Pi Git review.
 The application and compiler run on the Amiga. No Mac, Docker, DevBench or
 LAN model server is needed at runtime.
 
@@ -15,7 +15,11 @@ Both are bundled: no internet connection, API key, Mac proxy or ZZ9000 is
 needed for inference. The reply appears in Agent activity. There is no
 automatic cloud fallback. Tiny is a small factual question-answering model;
 it cannot edit files or run builds. Termic adds offline guide search,
-read-only project access, saved conversation context and explicit handoff.
+project reads, explicit /edit replacements, saved context and handoff.
+Tiny stays read-only unless its File access role permits explicit source
+edits. Each edit requires one exact match and is recorded for review/revert.
+Model answers never trigger edits, builds or execution. Select Codex or
+Claude through the Mac/Windows proxy for main coding work.
 Type /help with Tiny selected. Examples: /docs yolo, /files, /read main.c,
 /history, /recall MUI, /remember Use MUI 5, /forget and /agents.
 Use /handoff ID request with an ID from /agents to send the request and
@@ -55,6 +59,9 @@ remain readable even when other applications have exhausted exclusive pens.
 For a Shell launch, set Stack 262144 before running Termic:TermicNative.
 The Workbench icon already requests this stack. MUI 5 is supported; its
 Title class provides the workspace tabs with the restored application font.
+Termic starts maximized on Workbench. Use the native title-bar zoom gadget
+to restore a smaller window or maximize it again. Unsaved editor text and
+task instructions survive both transitions; normal dragging and sizing work.
 InstallUI adds TextEditor only if absent; it never replaces your MUI core.
 SDK archives include their original licences. Startup files are not edited.
 The AmiSSL 5.27 runtime archive is in SDK/amissl527.lha; extract it into a
@@ -76,7 +83,7 @@ Copy Projects.hdf, then run Termic:TermicStorage to mount it again.
 VERSION AND ABOUT
 The native Amiga version is defined in Source/version.h, independently of
 the desktop Termic version. The workspace header shows the native version.
-Choose Project > About... or press Shift-Help for the version, build date,
+Choose Workspace > About... or press Shift-Help for the version, build date,
 credits, licence and source/support links. Escape, Return or Close dismiss
 that window. About can be reopened without restarting the workspace.
 All three executables support --version and AmigaDOS Version FILE FULL:
@@ -87,13 +94,33 @@ native version and its Beta designation.
 
 WORKSPACE
 Native MUI tabs select Agent, Editor, Build / CLI, Changes, Settings and Processors.
-At 340x280 a top selector also offers Projects, Tasks, Files and CLI as
-full-width panes. At 800x500 and above, Projects/Tasks sit on the left,
+At 340x280 a top selector also offers Workspace, Files and CLI as
+full-width panes. At 800x500 and above, Workspace sits on the left,
 the tabbed work page in the centre, and Files above CLI on the right.
 Task instructions sit above a single row of agent controls below the
 activity log. The header shows the version and Build, Run, Settings, About and Quit icons.
-Projects uses one compact icon row: New, Rename and Import Folder.
-Tasks uses one compact icon row: New, Rename, Kanban, Queue and Mark Done.
+Projects are now called Workspaces. Bold Workspace rows have >/< arrows
+for collapse/expand, with slightly indented tasks below. The [+] after each Workspace name adds a
+task directly to that Workspace. One + below the tree opens New Workspace,
+Add Task or Edit Selected. Double-click a name to change its name, description,
+AI agent and model. Renaming preserves its drawer; Cancel/Escape changes nothing.
+The optional GitHub URL suggests the title. Model overrides are per-item and
+leave shared agent preferences unchanged. Tiny uses its installed offline model.
+Creation prepares Git on Pi/A314 when a URL is supplied; the clone stays on Pi,
+while the Amiga begins with template/copied sources. Retry Worktree status if
+Pi is offline; change the initial main base in Git settings when needed. Create
+never starts AI work or pushes to GitHub. Task descriptions become instructions.
+Workspace and Task menus offer Hide/Show, Archive/Restore and Delete.
+Show: Active, Hidden, Archived, All or Trash filters the shared list.
+Hide preserves unsaved edits and running jobs. Archive saves edits and
+refuses queued/running work and open Shells; project actions check all tasks.
+Task archive shares the Kanban state; project archive retains child statuses.
+Delete asks for confirmation and removes items to Termic's Trash view.
+Files remain in their original drawer: no space is freed and source/history
+is not erased. Cancel/Escape changes nothing. Restore from Trash retains
+previous hidden/archive settings. Main workspace can be managed independently
+of its parent Workspace. Flags persist; new source copies omit them. These are
+UI organisation settings, not restrictions on external file access.
 Hover over an icon for its full action name. Click inside the source editor
 to type code, then use its floppy Save icon beside Find/Next, F8 or
 Right-Amiga-S. An asterisk before the filename marks unsaved changes.
@@ -103,16 +130,16 @@ Helvetica 13 controls and Courier 13 source text match the reference UI,
 with MUI font fallbacks if unavailable. Resizing preserves unsaved text
 and cursor position. The source editor keeps its black syntax colours.
 
-New project uses the clean Template drawer. Import source drawer copies
-regular editable files into a managed project. New task copies the selected
-workspace's source and build command into its own Tasks/task-NNNN drawer.
+New Workspace uses the clean Template drawer. Import source drawer copies
+regular editable files into a managed Workspace. New task copies the selected
+workspace's source and build command into its own Tasks/<task-name> drawer.
 It does not copy Git internals, credentials or conversation IDs. These are
 source snapshots, not Git worktrees. The installed amiga-git has no worktree
 command. Original Project/main.c remains available as the starter project.
 Names and task status are saved, and the last workspace reopens on launch.
 
 EDITOR
-Select a file to edit it in TextEditor.mcc. Use Project > Save and the Edit
+Select a file to edit it in TextEditor.mcc. Use Workspace > Save and the Edit
 menu for Undo, Redo, Cut, Copy and Paste. Find and Next remain below the editor. A successful save keeps
 previous contents in file.bak. File/workspace switches save pending edits;
 a failed save prevents switching. Source files are limited to 32 KiB.
@@ -144,15 +171,27 @@ Cancel signals the worker. Network waits observe cancellation; arbitrary
 child programs may require their own Quit action before the worker returns.
 
 GIT
-Changes offers Init repository, Status, Diff, and Stage source and commit.
-Set repository identity in the CLI panel before the first commit:
-  Termic:Tools/amiga-git/git config user.name "Your Name"
-  Termic:Tools/amiga-git/git config user.email you@example.com
-The commit action stages existing C/H, Python, ARexx and text/Markdown files. Use the shell for deleted
-files, branches, remotes, fetch/push, merge, stash and other Git operations.
-Commit messages accept letters, digits, spaces and . , : / ( ) _ - .
-New repositories ignore build products and Termic job metadata. Existing
-.gitignore files are retained. No remote operation runs automatically.
+All built-in Git actions run on the Pi over A314. First enter repository,
+task branch and base in Right Amiga G, then choose Worktree status.
+Changes offers Prepare Pi, Pi status, Pi diff and Sync and commit on Pi.
+Set the Git author in the Pi console before committing:
+  git config --global user.name "Your Name"
+  git config --global user.email you@example.com
+Create/Switch refuse dirty Pi files. Fetch updates origin; Merge base asks
+before merging and preserves conflicts on the Pi. Abort merge asks before
+discarding resolution edits. Pull sources imports supported editable files;
+a first sync refuses to replace different Pi files without an acknowledged
+baseline. Both directions preflight conflicts and propagate tracked deletions
+only when unchanged on the other side. Imports retain before/after recovery
+bytes; deleted Amiga files retain .bak. See Guide for limits and recovery.
+Set upstream configures an optional GitHub base remote, preserving origin.
+Push branch sends existing Pi commits. Merge PR confirms and pins the merge
+to the current Pi commit; GitHub review/check requirements still apply.
+See Program/Tools/Pi/README.txt for service setup and recovery.
+Pi utilities also offers Check GitHub login, a read-only authenticated check.
+Create PR checks login and repository push permission before copying sources
+or committing. Credentials stay on the Pi. Git credentials or branch protection
+may still reject a later push, leaving the Pi commit available for review.
 
 AGENT
 Enter task instructions, select a model and save an API key in Settings.
@@ -249,6 +288,13 @@ Settings opens a profile manager for OpenAI API, CLI, ARexx and MicroPython
 profiles. Add, duplicate, remove custom profiles or reset the built-ins.
 Save persists settings; Use lasts until reboot; Cancel discards draft edits.
 The Agent page selects the applied profile and optional native YOLO arguments.
+General > Effort, below Model, selects Default, Low, Medium, High, Extra high
+or Maximum for Codex/Claude. Codex also offers Ultra high and checks model
+support. Claude model/account caps may apply. Other profiles use Default.
+Save persists; Use lasts until reboot; Cancel discards changes. Next run or
+resume uses the choice. Default clears the override. Higher levels may take
+longer. Install the matching updated AI Proxy for explicit effort selections.
+
 Profiles have independent API keys and conversation history. Blank keys retain
 the existing key; copied profiles need their own key. Read-only API access
 disables edits and builds. Steps, output tokens and actual token reporting
@@ -260,16 +306,27 @@ Settings > Agent access / MCP enables the TermicMCP tools, disabled by default.
 TermicMCP --stdio uses newline-delimited JSON-RPC; --request file --reply file
 is the same dispatcher for scripts. The scripts/amiga/mcp_bridge.py connector
 uses an existing DevBench MCP bridge for clients on another computer.
-No new network listener, discovery or desktop pairing service is installed.
+The candidate Paired clients tab lists Pi gateway requests and registrations,
+compares pairing codes, grants read-only/control access and revokes clients.
+It needs the Pi owner helper and authenticated gateway; legacy enforcement
+is reported explicitly. Native tools Save/Use remains separate. See
+docs/mcp-pairing.md for OAuth/PKCE setup, credentials and recovery. Automatic
+LAN discovery and desktop peer_call are not implemented.
 Tools list projects, create isolated source-copy tasks, send prompts, inspect
 results, build, edit C/H files and keep scratchpads. Writes refuse busy tasks
 and the editor-selected workspace, and only target MCP-created tasks.
 See the linked Agent profiles and MCP chapters in Termic.guide.
 
 CLI, AREXX AND MICROPYTHON
-The panel below Files has a mode selector: CLI, ARexx or MicroPython. In CLI mode,
-enter an AmigaDOS command. In script modes, enter the script path and arguments,
-then choose Execute. Output is captured; interactive input uses a separate CLI.
+The black panel below Files runs a persistent AmigaDOS Shell in the selected
+project/task directory. Type directly in it or use the separate command field.
+Modes: CLI, ARexx, MicroPython, Pi Python 3 and Pi Linux. Enter a script path
+and arguments, then Execute. Empty MicroPython/Pi Python opens a REPL; empty
+Pi Linux opens a Linux shell. Once running, input goes to that interpreter.
+Pi options require mounted PI0: and C:Pi; the A314 connection must then succeed.
+Full Python 3 runs on the Pi, uses Linux paths and libraries, and is optional.
+No full Python runtime is installed on the Amiga. MicroPython is bundled and
+remains usable locally without the Pi or an Internet connection.
 For examples, choose ARexx with Termic:Examples/hello.rexx or MicroPython with
 Termic:Examples/hello.py. Add ARexx / Add MicroPython creates a launch profile
 with the corresponding example already selected. Change Default arguments to
@@ -294,9 +351,9 @@ sending. Choose an agent and press Tab. Existing task text is preserved;
 the combined composer limit is 8192 bytes. The native API has no Git/push,
 browser or subagent tools; templates explain these execution limits.
 
-Workspace > Install agent instructions adds missing AGENTS.md, CLAUDE.md,
+Task > Install agent instructions adds missing AGENTS.md, CLAUDE.md,
 .agents/skills/termic/SKILL.md, .termic-version and two reference documents.
-Existing files are preserved. New projects/tasks receive local copies.
+Existing files are preserved. New Workspaces/tasks receive local copies.
 The API worker includes AGENTS.md and SKILL.md, up to 8192 bytes each, on
 its next request. Named guidance is readable but not writable through agent
 file tools. The Files list lets you edit it yourself with backup saves.
@@ -415,14 +472,54 @@ Full usage and limits: docs/task-workflow.md and the linked AmigaGuide topics.
 TermicCheck reports runtime, SDK, Git, ARexx and MicroPython dependencies.
 
 CLI CONSOLE
-Type after the final > prompt in the black CLI pane and press Return.
-The separate command field remains available. Drafts survive output updates.
-Escape restores the prompt after edits to history. Only single-line commands
-are submitted; this is not an interactive stdin terminal.
+Click the black CLI pane and type, or submit through the command field.
+Each of up to eight workspace sessions retains variables, CD and command
+history. Up/Down recall cooked Shell input. Stop, Ctrl-C or Shift-F10 with CLI
+focus interrupts its current program; programs must cooperate with interrupts.
+Ctrl-D leaves MicroPython/Pi Python; exit leaves Pi Linux; EndCLI ends a Shell.
+Closing Termic waits for console resources to be released. Right Amiga V
+pastes text from the clipboard (up to 1024 bytes per paste). Agent/build logs
+stay in Activity and Build / CLI. Resizing informs supported Pi PTY programs;
+old lines may be clipped when narrowing. This is not a complete xterm emulator.
 
 Guide presentation
 ------------------
 The built-in MUI 5 Guide shows link labels in orange and the Contents page as
-one vertical list. Body text stays light on black. Choose the related topic
-below the text and press Open to navigate; chapter history and search remain
-available. MultiView uses its own AmigaGuide display preferences.
+one vertical list. Body text stays light on black. Click an orange label to
+open its chapter, or use Return at the link cursor. Drag to select text without
+navigating. The topic selector and Open button also work; Back retraces your
+navigation. Find/Find next searches the chapter. MultiView uses its own AmigaGuide display preferences.
+
+Gateway discovery and pairing
+-----------------------------
+In the updated AI Proxy, select Find and pair an Amiga. Nearby Pi gateways
+appear through Bonjour; the saved SSH/Tailscale connection works off the LAN.
+Select a gateway and request Read only or Read and control. Compare the code
+in Settings > Agent access / MCP > Paired clients before approving. Existing
+grants are preserved; Revoke stops future calls. First-time computers still
+need verified SSH setup. The Pi publisher uses the existing Avahi daemon and
+does not expose or restart the Amiga control gateway.
+
+PROCESS METRICS AND PROFILE DEFAULTS
+Processors > Metrics explains sources and unavailable measurements. Selected
+rows show received/waiting signal masks; observed sample span is not wall time.
+Agents > General offers Review, Balanced coding and Deep coding presets.
+Instructions stores short profile defaults for API/host agents. Save persists;
+Use lasts until reboot; Cancel discards. Prompts explicitly targets the task
+composer or a profile draft. Insertion never starts an agent automatically.
+
+Workspace lists omit the idle [Ready] suffix; other task states remain visible.
+
+Development agent controls
+--------------------------
+View > Task image attachments adds up to two PNG/JPEG copies for Codex or
+Claude (512 KiB each, 4096 pixels per side, 4 million pixels total). Remove
+them to stop sending them on each turn. Tiny/Cursor/direct API do not accept
+images. Copies are task-local; original files are unchanged.
+
+Agent preferences > Launch / Sessions includes optional native before/after
+ARexx or MicroPython scripts, Codex/Claude conversation forks, and read-only
+second opinions. Advice receives supplied text only, no files or tools; two
+consultations per turn, three minutes each. Start a new Codex session after
+enabling advice for an older conversation. Hooks are inactive for read-only
+profiles; Stop skips the after-hook. See the Guide for limits and recovery.

@@ -10,7 +10,23 @@ import tempfile
 from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
-from bridge_client import ClientSession, DEFAULT_BRIDGE, capture_png
+from bridge_client import ClientSession, DEFAULT_BRIDGE, capture_png, reservation_directory
+
+
+class ReservationDirectoryTests(unittest.TestCase):
+    def test_linux_uses_private_state_and_rejects_relative_xdg_path(self):
+        with patch('sys.platform', 'linux'), patch.object(Path, 'home', return_value=Path('/home/alice')):
+            with patch.dict(os.environ, {'XDG_STATE_HOME': '/home/alice/state'}):
+                self.assertEqual(reservation_directory(), Path('/home/alice/state/Termic-Amiga/bridge-reservations'))
+            for invalid in ('', 'relative'):
+                with patch.dict(os.environ, {'XDG_STATE_HOME': invalid}):
+                    self.assertEqual(reservation_directory(), Path('/home/alice/.local/state/Termic-Amiga/bridge-reservations'))
+
+    def test_mac_and_windows_keep_existing_locations(self):
+        with patch('sys.platform', 'darwin'), patch.object(Path, 'home', return_value=Path('/Users/alice')):
+            self.assertEqual(reservation_directory(), Path('/Users/alice/Library/Application Support/Termic-Amiga/bridge-reservations'))
+        with patch('sys.platform', 'win32'), patch.dict(os.environ, {'LOCALAPPDATA': '/local/appdata'}):
+            self.assertEqual(reservation_directory(), Path('/local/appdata/Termic-Amiga/bridge-reservations'))
 
 
 def reply(value, error=False):

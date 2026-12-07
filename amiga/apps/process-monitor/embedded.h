@@ -1,13 +1,14 @@
 /* Embedded processor page. The workspace owns its widgets and window.
  * Timer/sampler cleanup must never dispose the parent window. */
 #define TM_EVENT 5801
-static Object *pausebutton,*monitor_page;
+static Object *pausebutton,*monitor_page,*metrics_info,*metrics_button;
+static BOOL metrics_visible;
 static int page_visible;
 void termic_monitor_close(void)
 {
  sampling_stop();closetimer();pending.phase=0;
  win=NULL;list=detail=summary=status=servlist=pausebutton=arminfo=zzbutton=NULL;app=NULL;
- zzvisible=FALSE;monitor_page=NULL;page_visible=0;
+ zzvisible=FALSE;metrics_visible=FALSE;metrics_info=metrics_button=NULL;monitor_page=NULL;page_visible=0;
  if(bodyfont)CloseFont(bodyfont);if(codefont)CloseFont(codefont);
  bodyfont=codefont=NULL;displayed_rows=displayed_services=rowcount=0;
  paused=reorder_only=FALSE;
@@ -32,7 +33,7 @@ void termic_monitor_poll(void)
 }
 int termic_monitor_event(ULONG id)
 {
- if(id<TM_EVENT || id>TM_EVENT+10)return 0;
+ if(id<TM_EVENT || id>TM_EVENT+11)return 0;
  if(!win)return 1; /* queued notifications from a just-closed window */
  switch(id-TM_EVENT) {
  case 0:
@@ -50,6 +51,12 @@ int termic_monitor_event(ULONG id)
  case 4:break; /* Parent navigates back to Agent. */
  case 5:details();break;
  case 10:toggle_zz9000();break;
+ case 11:
+  metrics_visible=!metrics_visible;
+  DoMethod(monitor_page,MUIM_Group_InitChange);
+  SetAttrs(metrics_info,MUIA_ShowMe,metrics_visible,TAG_DONE);
+  SetAttrs(metrics_button,MUIA_Text_Contents,metrics_visible ? "Hide metrics" : "Metrics...",TAG_DONE);
+  DoMethod(monitor_page,MUIM_Group_ExitChange);break;
  case 6:case 7:case 8:case 9:
   sort_order=(int)(id-TM_EVENT-6);reorder_only=TRUE;refresh();details();reorder_only=FALSE;
   statusmsg(sort_order==1 ? "Sorted by sampled CPU, highest first." : sort_order==2 ?
@@ -75,8 +82,12 @@ APTR termic_monitor_page(APTR application,int fixture_mode)
  root=MUI_NewObject(MUIC_Group,MUIA_Font,bodyfont ? (ULONG)bodyfont : MUIV_Font_Normal,TAG_DONE);
  if(!root)goto fail;
  summary=textobject("");if(!child(root,summary))goto fail;
+ SetAttrs(summary,MUIA_ShortHelp,metric_sources,TAG_DONE);
+ metrics_info=textobject((char *)metric_sources);if(!child(root,metrics_info))goto fail;
+ SetAttrs(metrics_info,MUIA_ShowMe,FALSE,TAG_DONE);metrics_visible=FALSE;
  bar=MUI_NewObject(MUIC_Group,MUIA_Group_Horiz,TRUE,TAG_DONE);if(!child(root,bar))goto fail;
- if(!child(bar,textobject("Sort processes:")))goto fail;
+ metrics_button=button("Metrics...");if(!child(bar,metrics_button))goto fail;
+ SetAttrs(metrics_button,MUIA_ShortHelp,"Measurement sources, units and unavailable hardware metrics.",TAG_DONE);
  for(i=0;i<4;++i){sortbuttons[i]=button(sortlabels[i]);if(!child(bar,sortbuttons[i]))goto fail;}
  list=process_list();
  if(!list)goto fail;
@@ -97,6 +108,7 @@ APTR termic_monitor_page(APTR application,int fixture_mode)
  zzbutton=zz9000_button();if(!child(bar,zzbutton))goto fail;
  for(i=0;i<5;++i)DoMethod(b[i],MUIM_Notify,MUIA_Pressed,FALSE,app,2,MUIM_Application_ReturnID,TM_EVENT+i);
  DoMethod(zzbutton,MUIM_Notify,MUIA_Pressed,FALSE,app,2,MUIM_Application_ReturnID,TM_EVENT+10);
+ DoMethod(metrics_button,MUIM_Notify,MUIA_Pressed,FALSE,app,2,MUIM_Application_ReturnID,TM_EVENT+11);
  for(i=0;i<4;++i)DoMethod(sortbuttons[i],MUIM_Notify,MUIA_Pressed,FALSE,app,2,MUIM_Application_ReturnID,TM_EVENT+6+i);
  DoMethod(list,MUIM_Notify,MUIA_List_Active,MUIV_EveryTime,app,2,MUIM_Application_ReturnID,TM_EVENT+5);
  if(synthetic){SetAttrs(b[1],MUIA_Disabled,TRUE,TAG_DONE);SetAttrs(b[2],MUIA_Disabled,TRUE,TAG_DONE);}

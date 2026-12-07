@@ -54,7 +54,7 @@ def main():
         check_native_layout(installed)
         program = installed/'Program'
         assert (program/'Config/api-key').read_bytes()==b''
-        for name in ('TermicNative','TermicAgent','TermicMCP','TermicCheck','TermicStorage'):
+        for name in ('TermicNative','TermicCLI','TermicAgent','TermicMCP','TermicCheck','TermicStorage'):
             assert (program/name).read_bytes()[:4]==b'\0\0\x03\xf3'
         assert (installed/'Termic Amiga').read_bytes()[:4] == b'\0\0\x03\xf3'
         assert (installed/'Termic Amiga.info').read_bytes()[:2] == b'\xe3\x10'

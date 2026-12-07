@@ -72,19 +72,39 @@ int main(int argc,char **argv)
  set(model,MUIA_String_Contents,"example-model");set(projectdrawer,MUIA_String_Contents,"Work:Projects");
  set(buildcommand,MUIA_String_Contents,"vc main.c -o Program.new");
  set(heading,MUIA_Text_Contents,"Demo project / Resize task");
- DoMethod(projects,MUIM_List_InsertSingle,"Demo project",MUIV_List_Insert_Bottom);
- DoMethod(tasks,MUIM_List_InsertSingle,"Resize task",MUIV_List_Insert_Bottom);
+ DoMethod(navigation,MUIM_List_InsertSingle,"[-] Demo project",MUIV_List_Insert_Bottom);
+ DoMethod(navigation,MUIM_List_InsertSingle,"      Resize task",MUIV_List_Insert_Bottom);
  DoMethod(files,MUIM_List_InsertSingle,"main.c",MUIV_List_Insert_Bottom);
  set(source,MUIA_TextEditor_Contents,fixture_source);set(source,MUIA_TextEditor_HasChanged,TRUE);
  set(prompt,MUIA_TextEditor_Contents,"Build a small Amiga program.\n");set(prompt,MUIA_TextEditor_HasChanged,TRUE);
  set(transcript,MUIA_TextEditor_Contents,"\33P[79C8FF]Agent: Ready to build.\n\33P[F2B66D]Log: Native tools available.\n");
  set(cli_output,MUIA_TextEditor_Contents,"Demo CLI output\n");set(command,MUIA_String_Contents,"Version");
- set(win,MUIA_Window_Open,TRUE);CHECK(value(win,MUIA_Window_Open));pump();workspace_select(1);pump();
+ CHECK(workspace_open_initial());pump();workspace_select(1);pump();
  colour_pending=1;colour_delay=0;editor_recolour();
  SetAttrs(source,MUIA_TextEditor_HasChanged,TRUE,MUIA_TextEditor_CursorY,2,MUIA_TextEditor_CursorX,3,TAG_DONE);set(prompt,MUIA_TextEditor_HasChanged,TRUE);CHECK(same_source());
+ /* Startup fills Workbench; native zoom returns to a usable smaller window
+  * and back without destroying either unsaved buffer or its cursor. */
+ {
+  struct Window *w=(struct Window *)value(win,MUIA_Window_Window);
+  int full_width=w->Width,full_height=w->Height,full_left=w->LeftEdge,full_top=w->TopEdge;
+  CHECK(full_left==0 && full_top>=0 && full_top<=w->WScreen->BarHeight+1);
+  CHECK(full_width==w->WScreen->Width);
+  CHECK(full_top+full_height==w->WScreen->Height);
+  CHECK(w->Flags&WFLG_HASZOOM);
+  ZipWindow(w);pump();
+  CHECK(w->Width<full_width && w->Height<full_height && same_source());
+  CHECK(w->LeftEdge>=0 && w->TopEdge>=0);
+  CHECK(w->LeftEdge+w->Width<=w->WScreen->Width && w->TopEdge+w->Height<=w->WScreen->Height);
+  ZipWindow(w);pump();
+  CHECK(w->Width==full_width && w->Height==full_height);
+  CHECK(w->LeftEdge==full_left && w->TopEdge==full_top && same_source());
+  snprintf(report,sizeof(report),"{\"width\":%d,\"height\":%d,\"left\":%d,\"top\":%d}",full_width,full_height,full_left,full_top);
+  join(path,project_root,"startup-geometry.json");CHECK(save_text(path,report,2048));
+  join(path,project_root,"startup.txt");CHECK(save_text(path,"MAXIMIZED_ZOOM_PASS",128));
+ }
  for(i=0;i<sizeof(sizes)/sizeof(sizes[0]);i++) {
   CHECK(geometry(win,sizes[i][0],sizes[i][1]));
-  for(j=0;j<10;j++) {
+  for(j=0;j<9;j++) {
    workspace_select(j);pump();CHECK(same_source());
    {struct Window *w=(struct Window *)value(win,MUIA_Window_Window);
     if(j==1) {
@@ -93,7 +113,7 @@ int main(int argc,char **argv)
      CHECK(!value(editor_save,MUIA_Disabled));
      CHECK(!strncmp((char *)value(filename,MUIA_Text_Contents),"* main.c",8));
     }
-    if(j==8)CHECK(_mtop(command)+_mheight(command)<w->Height-w->BorderBottom);
+    if(j==UI_CLI)CHECK(_mtop(command)+_mheight(command)<w->Height-w->BorderBottom);
    }
    if(j<5) {
     /* Exercise the notification used by native tab clicks, not just the
@@ -102,9 +122,9 @@ int main(int argc,char **argv)
     CHECK(value(workspace_view,MUIA_Cycle_Active)==(j+1)%5);CHECK(same_source());
     workspace_select(j);pump();
    }
-   if(j==9) {
+   if(j==UI_PROCESSORS) {
     set(pages,MUIA_Group_ActivePage,0);pump();CHECK(layout_view==0);
-    set(pages,MUIA_Group_ActivePage,5);pump();CHECK(layout_view==9 && same_source());
+    set(pages,MUIA_Group_ActivePage,5);pump();CHECK(layout_view==UI_PROCESSORS && same_source());
    }
    CHECK(value(workspace_tabs,MUIA_ShowMe));
    CHECK(value(workspace_view,MUIA_ShowMe)==layout_compact);
@@ -131,11 +151,12 @@ int main(int argc,char **argv)
     CHECK(icon_row_valid(profile_buttons,workspace_center,4,22));
     CHECK(_mleft(profile_fast)+_mwidth(profile_fast)<=_mleft(workspace_center)+_mwidth(workspace_center));
    }
-   if(!layout_compact || j==5)CHECK(icon_row_valid(project_actions,project_pane,3,24));
-   if(!layout_compact || j==6)CHECK(icon_row_valid(task_actions,task_pane,5,24));
-   CHECK(value(workspace_center,MUIA_ShowMe)==(!layout_compact || j<5));
-   CHECK(value(workspace_files,MUIA_ShowMe)==(!layout_compact || j==7 || j==8));
-   CHECK(value(workspace_left,MUIA_ShowMe)==(!layout_compact || j==5 || j==6));
+   if(!layout_compact || j==5)CHECK(icon_row_valid(project_actions,project_pane,1,24));
+   if(!layout_compact || j==UI_NAVIGATION)CHECK(icon_row_valid(task_actions,task_pane,1,24));
+   /* Processors is now an embedded center page, including compact mode. */
+   CHECK(value(workspace_center,MUIA_ShowMe)==(!layout_compact || j<5 || j==UI_PROCESSORS));
+   CHECK(value(workspace_files,MUIA_ShowMe)==(!layout_compact || j==UI_FILES || j==UI_CLI));
+   CHECK(value(workspace_left,MUIA_ShowMe)==(!layout_compact || j==UI_NAVIGATION));
   }
  }
  workspace_select(1);pump();
@@ -166,13 +187,20 @@ int main(int argc,char **argv)
    else if(!strcmp(which,"queue"))shown=queue_window;
    else if(!strcmp(which,"review"))shown=change_window;
    else if(!strcmp(which,"scratchpad"))shown=pad_window;
-   else if(!strcmp(which,"git"))shown=git_window;
+   else if(!strcmp(which,"git")) {
+    shown=git_window;
+    set(git_repo,MUIA_String_Contents,"example/fixture");
+    set(git_branch,MUIA_String_Contents,"termic/task");
+    set(git_base,MUIA_String_Contents,"main");
+    set(git_title,MUIA_String_Contents,"Build the parser");
+   }
+   else if(!strcmp(which,"pi"))shown=pi_window;
    else if(!strcmp(which,"monitor")) {
-    workspace_select(9);pump();
+    workspace_select(UI_PROCESSORS);pump();
     CHECK(value(pages,MUIA_Group_ActivePage)==5);
    }
    CHECK(cJSON_IsNumber(width) && cJSON_IsNumber(height) && width->valueint>=340 && height->valueint>=240);
-   if(cJSON_IsNumber(view) && view->valueint>=0 && view->valueint<10)workspace_select(view->valueint);
+   if(cJSON_IsNumber(view) && view->valueint>=0 && view->valueint<9)workspace_select(view->valueint);
    set(shown,MUIA_Window_Open,TRUE);CHECK(geometry(shown,width->valueint,height->valueint));
    set(shown,MUIA_Window_Activate,TRUE);WindowToFront((struct Window *)value(shown,MUIA_Window_Window));pump();
    CHECK(same_source());
@@ -185,7 +213,7 @@ int main(int argc,char **argv)
  CHECK(n>0 && ticks<18000);
 done:
  termic_monitor_close();
- if(app)MUI_DisposeObject(app);
+ if(app)MUI_DisposeObject(app);navigation_free_class();
  if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
  if(workspace_class)__termic_mui_unclass(MUIMasterBase,workspace_class);
  if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);

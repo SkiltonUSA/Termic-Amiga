@@ -4,6 +4,7 @@ on:
     paths:
       - 'amiga/**'
       - 'scripts/amiga/**'
+      - 'scripts/pi/**'
       - 'docs/**'
       - '.github/workflows/native-checks.yml'
   pull_request:

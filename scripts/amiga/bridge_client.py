@@ -31,7 +31,13 @@ def bridge_endpoint(url):
 
 
 def reservation_directory():
-    base = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / 'AppData/Local'))) if sys.platform == 'win32' else Path.home() / 'Library/Application Support'
+    if sys.platform == 'win32':
+        base = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / 'AppData/Local')))
+    elif sys.platform == 'darwin':
+        base = Path.home() / 'Library/Application Support'
+    else:
+        configured = Path(os.environ.get('XDG_STATE_HOME', ''))
+        base = configured if configured.is_absolute() else Path.home() / '.local/state'
     return base / 'Termic-Amiga/bridge-reservations'
 
 

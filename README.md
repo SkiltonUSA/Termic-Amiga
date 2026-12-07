@@ -6,13 +6,27 @@ Termic runs on the Amiga using MUI 5 and native 68k tools. It includes an
 editable code workspace, CLI console, offline Tiny assistant and Processors
 panel. Cloud-agent access uses the separately downloadable Mac or Windows AI Proxy.
 
-![Termic Amiga editor, Files and CLI](docs/screenshots/workspace-cli.png)
+![Termic Amiga Workspace and task navigation](docs/screenshots/workspace-navigation.png)
 
 Captured on the Amiga using the production MUI widgets and synthetic
 demonstration data. [More screenshots and capture details](docs/screenshots.md).
-The Amiga screenshots show the 0.2.0 development build with the contrast and
-Guide improvements retained in this release. The search and review images below
-show the new 0.2.3 feature candidate on the same Amiga.
+The main image shows the current development candidate on 6 December 2026.
+Older feature images below retain their original build titles; the gallery
+records their dates and verification scope.
+
+## Development update
+
+The source checkout contains additional unreleased work beyond the published
+0.2.5 downloads below: an expandable Workspace/task tree, interactive CLI,
+Pi/A314 Git and source transfer, authenticated discovery/pairing, profile effort
+and presets, lifecycle scripts, image attachments, conversation forks and
+optional text-only second opinions. Tiny remains the offline helper; Codex or
+Claude through the host proxy performs main coding work. ZZ9000 compute is parked.
+See the [implementation and acceptance schedule](docs/implementation-status.md)
+for completed hardware checks and remaining platform/install requirements.
+Source backup does not replace or silently change a published release archive.
+
+![Native hooks, fork and second-opinion controls](docs/screenshots/agent-controls.png)
 
 ## Downloads
 
@@ -152,10 +166,12 @@ installation and resumed GUI checks, with an initial crash/reboot caveat; see
 
 ## Features
 
-- Projects and independent source-copy task workspaces.
+- Workspaces with independent source-copy tasks.
 - Embedded editor with a black background and live C/header, Python and ARexx syntax colours.
 - Native MUI 5 window controls and responsive compact/wide layouts, with a black Files list.
-- Projects/Tasks left, tabbed workspace centre, Files/CLI right; compact panes at 340x280.
+- One Workspace tree with >/< arrows, bold Workspace names, indented tasks and a trailing [+] for adding a task; idle Ready labels are hidden.
+- A single bottom + opens New Workspace, Add Task or Edit Selected. Double-click to edit names, descriptions, AI profiles and task-local models. Optional GitHub addresses suggest a title and prepare Git on Pi/A314 and import supported editable sources with conflict checks. Git history and credentials stay on the Pi.
+- Persistent Hide/Archive and recoverable Delete-to-Trash options, with compact panes and scrollable dialogs at 340x280.
 - Source backups, undo/redo, clipboard and search.
 - Native VBCC build/run and explicit AmigaDOS commands with captured output.
 - Persistent CLI panel below Files, with a resizable half-height split and a black editable console. Type after `>` and press Return, or use the separate command field; unfinished inline commands survive output updates. Commands start in the selected project/task directory, displayed beneath the mode selector.
@@ -257,7 +273,9 @@ Press **Help** for the [AmigaGuide manual](amiga/native/Termic.guide), with link
 chapters, an index and optional ToolsDaemon Workbench launcher instructions.
 Install `Termic.guide` beside `TermicNative`. The current source opens it inside
 Termic in a native MUI 5 help window. Contents, Index, Back, chapter navigation,
-related topics and search are built in. MultiView remains an optional external viewer.
+related topics and search are built in. The development candidate makes orange
+links directly clickable (Return also activates a link at the cursor), with
+wrapping and scrolling handled by TextEditor. MultiView remains an optional external viewer.
 **Shift-Help** opens About. MagicMenu and ToolsDaemon are optional and unbundled.
 
 See the [native installation guide](amiga/native/ReadMe) for installation layout,
@@ -330,13 +348,31 @@ MCP screenshot method; the suite rejects incomplete image transfers.
 [Verification and limitations](docs/verification.md) distinguishes tested
 behavior from functionality still awaiting hardware or authenticated checks.
 
+## Development candidate
+
+The installed development update adds persistent interactive Shells, prompts, Stop and
+REPL input in the black CLI pane. MicroPython is bundled under
+`Program/Tools/MicroPython`, with its licence and provenance; it runs locally
+on the Amiga. **Pi Python 3** is an optional full Python interpreter on the
+Raspberry Pi through A314. Termic checks for `PI0:` and `C:Pi`; the service
+must also be reachable, and scripts use Linux paths. Pi Linux provides a
+shell on the same connection. These options and the Guide link fix are
+candidate changes, not additions to the existing release downloads. See
+[implementation and acceptance status](docs/implementation-status.md).
+
+The candidate also adds a MUI **Paired clients** page for Pi gateway pairing,
+permission selection and revocation. The development gateway and Mac adapter
+now enforce authenticated access; the native controls are installed for the
+next Termic launch. The Pi Bonjour publisher and Mac pairing wizard are also installed. See [MCP pairing and recovery](docs/mcp-pairing.md).
+
 ## Scope
 
-Tasks are independent source snapshots, not Git worktrees. The shell captures
-commands; it is not an interactive PTY. Desktop agent CLIs run on the host through the proxy.
+Tasks are independent source snapshots, not Git worktrees. The published
+0.2.5 shell captures commands; the interactive CLI described above is a candidate. Desktop agent CLIs run on the host through the proxy.
 The queue supports independent workers and broadcast task copies. Host proxy
 requests remain serial; race mode is not implemented.
-ZZ9000 supplies the existing RTG display; ARM compute offload is not implemented.
+ZZ9000 supplies the existing RTG display; ARM compute offload is not implemented
+and development of that feature is deferred.
 
 ## Credits and licence
 
@@ -349,3 +385,14 @@ Termic is licensed under the [GNU AGPL](LICENSE), version 3 or later.
 Third-party components retain their own licences and notices.
 This snapshot derives from the native Amiga work at
 [commit 30562586](https://github.com/SkiltonUSA/termic/commit/30562586).
+
+### Development update: measurements and profile defaults
+
+The current development build adds a **Metrics...** panel explaining processor
+measurements and unavailable values, plus received/waiting task signal masks.
+See [measurement sources](docs/processor-telemetry.md).
+It also adds Review/Balanced/Deep profile presets, short profile instructions,
+and explicit task/profile prompt destinations with Save/Use/Cancel behavior.
+See [prompt destinations](docs/prompts-and-instructions.md).
+These changes are separate from the published downloads above; installation
+and acceptance status are recorded in [the implementation tracker](docs/implementation-status.md).

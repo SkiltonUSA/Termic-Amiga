@@ -34,6 +34,7 @@ int main(int argc,char **argv)
     library("dos.library",47,0);
     library("muimaster.library",21,0);
     library("MUI:Libs/mui/TextEditor.mcc",15,56);
+    check("Persistent CLI helper",file("Termic:TermicCLI"));
     if(!gui_only) {
         check("VBCC driver",file("Termic:SDK/vbcc_bin_amigaos68k/bin/vc"));
         check("VBCC Amiga target",file("Termic:SDK/vbcc_target_m68k-amigaos/config/aos68k"));

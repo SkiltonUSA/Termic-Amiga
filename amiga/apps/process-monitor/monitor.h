@@ -6,7 +6,7 @@ typedef struct {
  struct Task *task;
  APTR lower, upper;
  char name[80], command[256];
- ULONG tracked, stack, hits;
+ ULONG tracked, stack, hits, received, waiting;
  UBYTE state, type;
  BYTE pri;
  BOOL clipped, has_cli, identity_clipped;
@@ -72,6 +72,7 @@ static void capture(Row *r,struct Task *t,BOOL memory)
  int i, walk=0;
  memset(r,0,sizeof(*r));
  r->task=t; r->lower=t->tc_SPLower; r->upper=t->tc_SPUpper;
+ r->received=t->tc_SigRecvd; r->waiting=t->tc_SigWait;
  r->state=t->tc_State; r->pri=t->tc_Node.ln_Pri; r->type=t->tc_Node.ln_Type;
  copystr(r->name,t->tc_Node.ln_Name,sizeof(r->name));
  r->identity_clipped=t->tc_Node.ln_Name && strlen(r->name)==sizeof(r->name)-1;

@@ -73,7 +73,7 @@ async def recover(session, url, path, action='inspect', confirmed=False, timeout
             raise RecoveryError('Gateway is paused. Inspect Workbench before explicitly enabling it.')
         if state['reservation']:
             ports = text(await call('amiga_list_ports', {}))
-            if 'TermicJob.' in ports or 'TermicCodexRelay' in ports:
+            if 'TermicJob.' in ports or 'TermicCodexRelay' in ports or 'TermicHostSlot.' in ports:
                 raise RecoveryError('An Amiga worker or relay is still registered. Reservation retained.')
             # Gateway release itself atomically checks active/queued operations.
             await control('amiga_bridge_release', {'token': saved['token'], 'confirmed_idle': True})

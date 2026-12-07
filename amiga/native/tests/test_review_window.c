@@ -38,7 +38,7 @@ int main(int argc,char **argv)
  result=0;
 done:
  if(text)FreeVec(text);
- if(app){if(change_window)set(change_window,MUIA_Window_Open,FALSE);MUI_DisposeObject(app);}
+ if(app){if(change_window)set(change_window,MUIA_Window_Open,FALSE);MUI_DisposeObject(app);navigation_free_class();}
  if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
  if(action_icon_class)__termic_mui_unclass(MUIMasterBase,action_icon_class);
  if(bodyfont)CloseFont(bodyfont);if(codefont)CloseFont(codefont);

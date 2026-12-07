@@ -11,7 +11,6 @@
 #include "change_review.h"
 #include "diagnostics.h"
 #include "activity_monitor.h"
-#include "cli_console.h"
 #include <ctype.h>
 #include <devices/timer.h>
 #include <dos/dosextens.h>
@@ -34,6 +33,7 @@
 #include "install_layout.h"
 #include "gui_break.h"
 #include "gui_control.h"
+#include "relay_capacity.h"
 
 struct Library *MUIMasterBase, *IconBase, *DiskfontBase, *AslBase;
 struct GfxBase *GfxBase;
@@ -45,28 +45,29 @@ const char version_tag[] = TERMIC_VERSION_TAG("TermicNative");
 const char stack_size[] = "$STACK:262144";
 #define MAX_ITEMS 128
 #define PATH_SIZE 384
-static Object *app, *win, *projects, *tasks, *files, *pages, *source, *prompt, *output, *review,
-    *transcript, *cli_output, *cli_directory, *editor_save, *guide_text;
+static Object *app, *win, *navigation, *navigation_view, *files, *pages, *source, *prompt, *output, *review,
+    *transcript, *cli_output, *cli_directory, *cli_execute, *editor_save, *guide_text;
+static Object *profile_instructions_editor,*workspace_form_description;
 static Object *prompts_body,*diagnostic_list,*diagnostic_view;
 static struct Diagnostic diagnostic_rows[DIAGNOSTIC_MAX];
 static int diagnostic_count;
 static Object *status, *heading, *filename, *newname, *projectname, *taskname, *model, *keyfield,
     *command, *command_mode, *commit, *findtext, *buildcommand, *projectdrawer;
-static char project_paths[MAX_ITEMS][PATH_SIZE], task_paths[MAX_ITEMS][PATH_SIZE],
+static char project_paths[MAX_ITEMS][PATH_SIZE], task_paths[MAX_ITEMS+1][PATH_SIZE],
     file_names[MAX_ITEMS][184];
 static char current[PATH_SIZE], opened[184], project[PATH_SIZE];
 static char project_root[PATH_SIZE] = "Termic:Projects";
 static const char *starter_project = "Termic:Project";
+static const char *template_project = "Termic:Template";
 static int project_count, task_count, file_count, loading, source_loaded = 1, prompt_loaded = 1;
-static struct CliConsole cli_console;
 static ULONG cli_key_event(struct IntuiMessage *im);
-static const char *command_modes[] = {"CLI", "ARexx", "MicroPython", NULL};
+static const char *command_modes[] = {"CLI", "ARexx", "MicroPython", "Pi Python 3", "Pi Linux", NULL};
 
 enum
 {
     QUIT = 1,
-    PROJECT,
-    TASK,
+    NAV_SELECT,
+    NAV_TOGGLE,
     FILESEL,
     NEWPROJECT,
     NEWTASK,
@@ -120,7 +121,7 @@ enum
     WINDOW_DEPTH,
     WINDOW_ZOOM,
     SHORTCUTS, SHORTCUTSCLOSE, INSTRUCTIONS, HISTORY, HISTORYFIND, HISTORYNEXT,
-    LASTPROMPT, MENTION, COMMANDS, COMMANDSCLOSE, CLI_INLINE, CLI_FIELD, CLI_RESET, CR_OPEN=5200, SP_OPEN=5400, GT_OPEN=5500
+    LASTPROMPT, MENTION, COMMANDS, COMMANDSCLOSE, CLI_INLINE, CLI_FIELD, CLI_RESET, CLI_STOP_UI, CLI_MODE, NAV_FILTER, NAV_HIDE_PROJECT, NAV_HIDE_TASK, NAV_ARCHIVE_PROJECT, NAV_ARCHIVE_TASK, NAV_DELETE_PROJECT, NAV_DELETE_TASK, NAV_DELETE_CONFIRM, NAV_DELETE_CANCEL, WF_OPEN, WF_EDIT, WF_ROW_ADD, WF_MODE, WF_PROFILE, WF_REPO, WF_SAVE, WF_CLOSE, CR_OPEN=5200, SP_OPEN=5400, GT_OPEN=5500
 };
 struct Job
 {
@@ -167,7 +168,7 @@ static Object *elastic_label(const char *s)
 #include "action_icons.h"
 static Object *button(const char *s, int id)
 {
-    int kind=(id==SAVEBUILD || id==SAVECONFIG || id==USECONFIG || id==CANCELCONFIG)
+    int kind=(id==WF_SAVE || id==WF_CLOSE || id==NAV_DELETE_CONFIRM || id==NAV_DELETE_CANCEL || id==SAVEBUILD || id==SAVECONFIG || id==USECONFIG || id==CANCELCONFIG)
         ? -1 : action_icon_kind(s,id);
     const char *help=id==CANCEL?"Stop current job (see Keyboard shortcuts)":id==RUN?"Run program (see Keyboard shortcuts)":
         id==BUILD?"Build (see Keyboard shortcuts)":id==SAVE?"Save (Right Amiga S)":id==AGENT?"Start agent (see Keyboard shortcuts)":s;
@@ -214,6 +215,8 @@ static Object *list(Object **o)
  * Each class owns its handler; unhandled events pass to TextEditor's node. */
 static Object *change_text,*broadcast_text,*message_editor,*recovery_text;
 static struct MUI_CustomClass *keyeditor_class;
+static void guide_pointer_event(struct IntuiMessage *im);
+static int guide_key_event(struct IntuiMessage *im);
 #include "editor_palette_ui.h"
 static ULONG keyeditor_dispatch(__reg("a0") struct IClass *cl,
                                 __reg("a2") Object *obj, __reg("a1") Msg msg)
@@ -252,6 +255,7 @@ static ULONG keyeditor_dispatch(__reg("a0") struct IClass *cl,
         memset(&d->events,0,sizeof(d->events));
         d->events.ehn_Object=obj;d->events.ehn_Class=cl;
         d->events.ehn_Priority=20;d->events.ehn_Events=IDCMP_RAWKEY;
+        if(obj==guide_text)d->events.ehn_Events|=IDCMP_MOUSEBUTTONS|IDCMP_INACTIVEWINDOW;
         DoMethod(_win(obj),MUIM_Window_AddEventHandler,&d->events);return TRUE;
     case MUIM_Cleanup:
         {
@@ -262,7 +266,14 @@ static ULONG keyeditor_dispatch(__reg("a0") struct IClass *cl,
     case MUIM_HandleEvent:
         {
             struct IntuiMessage *im=((struct MUIP_HandleEvent *)msg)->imsg;
-            return im && (cli_key_event(im) || termic_key_event(im))?MUI_EventHandlerRC_Eat:0;
+            if(im && obj==guide_text && (im->Class==IDCMP_MOUSEBUTTONS || im->Class==IDCMP_INACTIVEWINDOW)) {
+                /* Let TextEditor map the pointer through its font, wrapping
+                 * and scroll position, then inspect its logical cursor. Eat
+                 * handled input so its own event node cannot process twice. */
+                ULONG result=DoSuperMethodA(cl,obj,msg);
+                guide_pointer_event(im);return result;
+            }
+            return im && (guide_key_event(im) || cli_key_event(im) || termic_key_event(im))?MUI_EventHandlerRC_Eat:0;
         }
     }
     return DoSuperMethodA(cl,obj,msg);
@@ -276,13 +287,13 @@ static Object *editor(Object **o, int readonly)
     if(!keyeditor_class)return NULL;
     g = HGroup, Child, *o = NewObject(keyeditor_class->mcc_Class, NULL, InputListFrame, MUIA_Font,
            codefont ? (ULONG)codefont : MUIV_Font_Fixed,
-           (o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text || o == &message_editor || o == &recovery_text) ? MUIA_Background : TAG_IGNORE, "2:r00000000,00000000,00000000",
-           MUIA_Termic_DarkEditor, o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text || o == &message_editor || o == &recovery_text,
+           (o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text || o == &message_editor || o == &recovery_text || o == &profile_instructions_editor || o == &workspace_form_description) ? MUIA_Background : TAG_IGNORE, "2:r00000000,00000000,00000000",
+           MUIA_Termic_DarkEditor, o == &cli_output || o == &source || o == &prompts_body || o == &transcript || o == &change_text || o == &broadcast_text || o == &guide_text || o == &message_editor || o == &recovery_text || o == &profile_instructions_editor || o == &workspace_form_description,
            MUIA_TextEditor_ReadOnly, readonly, MUIA_TextEditor_ActiveObjectOnClick, TRUE,
            MUIA_TextEditor_ImportHook,
            MUIV_TextEditor_ImportHook_Plain, MUIA_TextEditor_ExportHook,
            MUIV_TextEditor_ExportHook_NoStyle, MUIA_TextEditor_PasteColors, FALSE,
-           MUIA_TextEditor_WrapMode, (o == &transcript || o == &message_editor || o == &recovery_text) ? MUIV_TextEditor_WrapMode_SoftWrap : MUIV_TextEditor_WrapMode_NoWrap,
+           MUIA_TextEditor_WrapMode, (o == &transcript || o == &message_editor || o == &recovery_text || o == &profile_instructions_editor || o == &workspace_form_description) ? MUIV_TextEditor_WrapMode_SoftWrap : MUIV_TextEditor_WrapMode_NoWrap,
            MUIA_TextEditor_WrapBorder, 0, MUIA_CycleChain, 1, End,
            Child, slider = ScrollbarObject, End, End;
     set(*o, MUIA_TextEditor_Slider, slider);
@@ -313,44 +324,11 @@ static void message(const char *s)
     snprintf(help,sizeof(help),"%s",s);
     SetAttrs(status,MUIA_Text_Contents,s,MUIA_ShortHelp,help,TAG_DONE);
 }
-/* Import only generated colour escapes; exports used for execution are plain. */
-static int cli_capture(void)
-{
-    char *text=(char *)DoMethod(cli_output,MUIM_TextEditor_ExportText);
-    int ok=cli_console_capture(&cli_console,text);
-    if(text)FreeVec(text);
-    return ok;
-}
-static void cli_render(void)
-{
-    char *styled=cli_console_display(&cli_console);
-    if(!styled)return;
-    set(cli_output,MUIA_TextEditor_Contents,styled);free(styled);
-    SetAttrs(cli_output,MUIA_TextEditor_CursorY,cli_console.row,
-        MUIA_TextEditor_CursorX,2+strlen(cli_console.draft),
-        MUIA_TextEditor_Pen,0xffe6edf3UL,TAG_DONE);
-}
-static void cli_log(const char *text)
-{
-    cli_capture();
-    if(cli_console_log(&cli_console,text))cli_render();
-}
-static ULONG cli_key_event(struct IntuiMessage *im)
-{
-    if(!win || !cli_output || im->Code>=0x80 ||
-       im->IDCMPWindow!=(struct Window *)value(win,MUIA_Window_Window) ||
-       (Object *)value(win,MUIA_Window_ActiveObject)!=cli_output)return 0;
-    if(im->Code==0x44 || im->Code==0x43 || im->Code==0x45) {
-        if(!(im->Qualifier&IEQUALIFIER_REPEAT))
-            DoMethod(app,MUIM_Application_ReturnID,im->Code==0x45?CLI_RESET:CLI_INLINE);
-        return 1;
-    }
-    return 0;
-}
+#include "cli_ui.h"
+static ULONG cli_key_event(struct IntuiMessage *im){return cli_view_keys(im);}
 static void job_output(const char *text)
 {
     set(output, MUIA_TextEditor_Contents, text);
-    cli_log(text);
     if(diagnostic_list) {
         int i;set(diagnostic_list,MUIA_List_Quiet,TRUE);DoMethod(diagnostic_list,MUIM_List_Clear);
         diagnostic_count=diagnostics_parse(text,diagnostic_rows,DIAGNOSTIC_MAX);
@@ -556,27 +534,15 @@ static void task_label(const char *p, int index, char *labeltext, unsigned size)
     name = read_value(path, 120);
     join(path, p, "state.txt");
     state = read_value(path, 32);
-    snprintf(labeltext, size, "%s [%s]", name ? name : (index ? "Task" : "Main workspace"),
-             state ? state : "Ready");
+    if(state && *state && strcmp(state,"Ready"))
+        snprintf(labeltext,size,"%s [%s]",name?name:(index?"Task":"Main workspace"),state);
+    else snprintf(labeltext,size,"%s",name?name:(index?"Task":"Main workspace"));
     free(name);
     free(state);
 }
-static void task_row(const char *p)
-{
-    char labeltext[180];
-    int i, n = value(tasks, MUIA_List_Active);
-    for (i = 0; i < task_count; i++)
-        if (!strcmp(task_paths[i], p))
-            break;
-    if (i == task_count)
-        return;
-    task_label(p, i, labeltext, sizeof(labeltext));
-    DoMethod(tasks, MUIM_KillNotify, MUIA_List_Active);
-    DoMethod(tasks, MUIM_List_Remove, i);
-    DoMethod(tasks, MUIM_List_InsertSingle, labeltext, i);
-    set(tasks, MUIA_List_Active, n);
-    notify(tasks, MUIA_List_Active, MUIV_EveryTime, TASK);
-}
+static void navigation_update(const char *path);
+static void navigation_select_current(void);
+static void task_row(const char *p) { navigation_update(p); }
 static void scan_files(const char *dir, const char *prefix, int depth)
 {
     BPTR l;
@@ -642,11 +608,9 @@ static void profiles_picker_refresh(void);
 static void load_workspace(const char *p)
 {
     char path[PATH_SIZE], title[420];
-    if(strcmp(current,p)) {
-        cli_console_clear(&cli_console);
-        set(command,MUIA_String_Contents,"");
-    }
+
     strcpy(current, p);
+    cli_view_select(p);
     set(cli_directory,MUIA_Text_Contents,current);
     set(cli_directory,MUIA_ShortHelp,current);
     attach_job(p);
@@ -674,10 +638,11 @@ static void load_workspace(const char *p)
     join(path, current, "name.txt");
     {
         char *s = read_value(path, 120);
-        set(taskname, MUIA_String_Contents, s ? s : "Main workspace");
+        if(taskname)set(taskname, MUIA_String_Contents, s ? s : "Main workspace");
         free(s);
     }
     task_row(current);
+    navigation_select_current();
     sprintf(title, "\33b%s", current);
     set(heading, MUIA_Text_Contents, title);
     editor_readonly(source, busy(current) || !source_loaded);
@@ -685,13 +650,12 @@ static void load_workspace(const char *p)
     message(busy(current) ? "Running in this workspace. Other workspaces remain available."
                           : "Ready. Changes are saved when switching files or workspaces.");
 }
-static void scan_drawers(Object *listobj, const char *base, char paths[][PATH_SIZE], int *count)
+static void scan_drawers(const char *base, char paths[][PATH_SIZE], int *count)
 {
     BPTR l;
     struct FileInfoBlock *f;
-    char path[PATH_SIZE], namepath[PATH_SIZE], *name;
+    char path[PATH_SIZE];
     *count = 0;
-    DoMethod(listobj, MUIM_List_Clear);
     l = Lock((STRPTR)base, ACCESS_READ);
     if (!l)
         return;
@@ -701,66 +665,55 @@ static void scan_drawers(Object *listobj, const char *base, char paths[][PATH_SI
         {
             if (f->fib_DirEntryType != ST_USERDIR || f->fib_FileName[0] == '.')
                 continue;
+            if(strlen(base)+strlen(f->fib_FileName)+2>=sizeof(path))continue;
             join(path, base, f->fib_FileName);
             if (!managed_path(path))
                 continue;
             strcpy(paths[*count], path);
             ++*count;
-            join(namepath, path, "name.txt");
-            name = read_value(namepath, 120);
-            DoMethod(listobj, MUIM_List_InsertSingle, name && *name ? name : f->fib_FileName,
-                     MUIV_List_Insert_Bottom);
-            free(name);
         }
     if (f)
         FreeDosObject(DOS_FIB, f);
     UnLock(l);
 }
+#include "navigation_ui.h"
+static void scan_tasks(void)
+{
+    char path[PATH_SIZE], *name;int i;
+    join(path,project,"name.txt");name=read_value(path,120);
+    if(projectname)set(projectname,MUIA_String_Contents,name?name:"Starter Workspace");free(name);
+    join(path,project,"Tasks");scan_drawers(path,task_paths,&task_count);
+    memmove(task_paths+1,task_paths,task_count*PATH_SIZE);
+    strcpy(task_paths[0],project);task_count++;
+    for(i=0;i<task_count;i++)attach_job(task_paths[i]);
+}
 static void load_tasks(void)
 {
-    char path[PATH_SIZE], *project_label;
-    join(path, project, "name.txt");
-    project_label = read_value(path, 120);
-    set(projectname, MUIA_String_Contents, project_label ? project_label : "Starter project");
-    free(project_label);
-    loading = 1;
-    DoMethod(tasks, MUIM_KillNotify, MUIA_List_Active);
-    join(path, project, "Tasks");
-    scan_drawers(tasks, path, task_paths, &task_count);
-    if (task_count < MAX_ITEMS)
-    {
-        memmove(task_paths + 1, task_paths, task_count * PATH_SIZE);
-        strcpy(task_paths[0], project);
-        task_count++;
-        DoMethod(tasks, MUIM_List_InsertSingle, "Main workspace", MUIV_List_Insert_Top);
-    }
-    set(tasks, MUIA_List_Active, 0);
-    notify(tasks, MUIA_List_Active, MUIV_EveryTime, TASK);
-    loading = 0;
-    load_workspace(project);
+    scan_tasks();navigation_expand(project,1);navigation_rebuild();load_workspace(project);
 }
-/* MCP notifies through an Exec signal; only this UI task touches MUI.
- * Rebuild the task list without selecting/reloading the current editor. */
+/* Refresh the hierarchy after MCP writes without reloading either editor. */
 static void refresh_mcp_tasks(void)
 {
-    char path[PATH_SIZE], labeltext[180];int i,selected=-1;
     if(!*project)return;
-    DoMethod(tasks,MUIM_KillNotify,MUIA_List_Active);
-    set(tasks,MUIA_List_Quiet,TRUE);
-    join(path,project,"Tasks");scan_drawers(tasks,path,task_paths,&task_count);
-    if(task_count<MAX_ITEMS) {
-        memmove(task_paths+1,task_paths,task_count*PATH_SIZE);strcpy(task_paths[0],project);task_count++;
-        DoMethod(tasks,MUIM_List_InsertSingle,"Main workspace",MUIV_List_Insert_Top);
-    }
-    for(i=0;i<task_count;i++) {
-        if(!strcmp(task_paths[i],current))selected=i;
-        task_label(task_paths[i],i,labeltext,sizeof(labeltext));
-        DoMethod(tasks,MUIM_List_Remove,i);
-        DoMethod(tasks,MUIM_List_InsertSingle,labeltext,i);
-        attach_job(task_paths[i]);
-    }
-    SetAttrs(tasks,MUIA_NoNotify,TRUE,MUIA_List_Active,selected,MUIA_List_Quiet,FALSE,TAG_DONE);
-    notify(tasks,MUIA_List_Active,MUIV_EveryTime,TASK);
+    scan_tasks();navigation_rebuild();
+}
+static void navigation_activate(void)
+{
+    struct NavigationRow *row=navigation_row(value(navigation,MUIA_List_Active));
+    char destination[PATH_SIZE],parent[PATH_SIZE];
+    if(loading || !row)return;
+    strcpy(destination,row->path);strcpy(parent,project_paths[row->project_index]);
+    if(!strcmp(destination,current))return;
+    if(!save_current()){navigation_select_current();return;}
+    strcpy(project,parent);scan_tasks();navigation_expand(project,1);
+    load_workspace(destination);navigation_rebuild();
+}
+static void navigation_event(ULONG id)
+{
+    if(id==NAV_SELECT)navigation_activate();
+    else if(id==NAV_TOGGLE)navigation_toggle_pending();
+    else if(id==NAV_FILTER)navigation_rebuild();
+    else navigation_organise(id);
 }
 static void load_projects(void)
 {
@@ -769,8 +722,7 @@ static void load_projects(void)
     int i, have_starter = 0;
     BPTR starter_lock, project_lock;
     loading = 1;
-    DoMethod(projects, MUIM_KillNotify, MUIA_List_Active);
-    scan_drawers(projects, project_root, project_paths, &project_count);
+    scan_drawers( project_root, project_paths, &project_count);
     /* A saved physical drawer can name the same project as our assign path. */
     starter_lock = Lock((STRPTR)starter_project, ACCESS_READ);
     for (i = 0; starter_lock && i < project_count; i++)
@@ -788,15 +740,12 @@ static void load_projects(void)
         memmove(project_paths + 1, project_paths, project_count * PATH_SIZE);
         strcpy(project_paths[0], starter_project);
         project_count++;
-        DoMethod(projects, MUIM_List_InsertSingle, "Starter project", MUIV_List_Insert_Top);
     }
-    set(projects, MUIA_List_Active, 0);
-    notify(projects, MUIA_List_Active, MUIV_EveryTime, PROJECT);
     loading = 0;
     strcpy(project, project_paths[0]);
     join(path, project, "name.txt");
     name = read_value(path, 120);
-    set(projectname, MUIA_String_Contents, name ? name : "Starter project");
+    if(projectname)set(projectname, MUIA_String_Contents, name ? name : "Starter workspace");
     free(name);
     load_tasks();
 }
@@ -847,68 +796,6 @@ static int clone_sources(const char *from, const char *to, int depth)
     UnLock(l);
     return ok;
 }
-static void create_workspace(int task)
-{
-    char base[PATH_SIZE], path[PATH_SIZE], namepath[PATH_SIZE], name[80];
-    int n;
-    if (task && busy(current))
-    {
-        message("Wait for this workspace job before copying its source into a new task.");
-        return;
-    }
-    if (!save_current())
-        return;
-    if (task)
-    {
-        join(base, project, "Tasks");
-        mkdir_safe(base);
-    }
-    else
-        strcpy(base, project_root);
-    for (n = 1; n < 10000; n++)
-    {
-        snprintf(path, sizeof(path), "%s/%s-%04d", base, task ? "task" : "project", n);
-        if (!exists(path))
-            break;
-    }
-    if (n == 10000 || !mkdir_safe(path))
-    {
-        message("Cannot create workspace.");
-        return;
-    }
-    if (!clone_sources(task ? current : "Termic:Template", path, 0))
-    {
-        message("Copy failed. Partial drawer retained for recovery.");
-        return;
-    }
-    sprintf(name, "%s %d", task ? "Task" : "Project", n);
-    join(namepath, path, "name.txt");
-    save_text(namepath, name, 120);
-    if (task)
-    {
-        load_tasks();
-        {
-            int i;
-            for (i = 0; i < task_count; i++)
-                if (!strcmp(task_paths[i], path))
-                    SetAttrs(tasks, MUIA_NoNotify, TRUE, MUIA_List_Active, i, TAG_DONE);
-        }
-        load_workspace(path);
-    }
-    else
-    {
-        load_projects();
-        {
-            int i;
-            for (i = 0; i < project_count; i++)
-                if (!strcmp(project_paths[i], path))
-                    SetAttrs(projects, MUIA_NoNotify, TRUE, MUIA_List_Active, i, TAG_DONE);
-        }
-        strcpy(project, path);
-        load_tasks();
-    }
-    message("Workspace created. Rename it below the list. Task files are independent snapshots.");
-}
 static void arm_timer(void)
 {
     if (!timer_io || timer_pending)
@@ -930,17 +817,19 @@ static int any_jobs(void)
 }
 static int host_job_active(void)
 {
-    struct MsgPort *port;int i;
-    for(i=0;i<16;i++)if(jobs[i].active && jobs[i].host)return 1;
-    Forbid();port=FindPort((STRPTR)"TermicCodexRelay");Permit();return port!=NULL;
+    struct MsgPort *port;int i,local=0,remote=0,limit=relay_capacity();char name[40];
+    for(i=0;i<16;i++)if(jobs[i].active && jobs[i].host)local++;
+    Forbid();port=FindPort((STRPTR)"TermicCodexRelay");
+    for(i=0;i<4;i++){sprintf(name,"TermicHostSlot.%d",i);if(FindPort((STRPTR)name))remote++;}
+    Permit();return port!=NULL || local>=limit || remote>=limit;
 }
 static int launch_at(const char *target, const char *action, int page)
 {
     char path[PATH_SIZE], line[512];
     BPTR in, out;
-    int i,host=!strcmp(action,"--host-git") || (!strcmp(action,"--agent") && task_uses_relay(target)) ||
+    int i,host=(!strcmp(action,"--agent") && task_uses_relay(target)) ||
         (!strcmp(action,"--message") && message_host_job(target));
-    if(host && host_job_active()) {message("A host relay is already active. Queue this task to run after it.");return 0;}
+    if(host && host_job_active()) {message("Host worker limit reached. Queue this task or wait for a free slot.");return 0;}
     if (busy(target))
     {
         message("A job is already running in this workspace.");
@@ -968,7 +857,10 @@ static int launch_at(const char *target, const char *action, int page)
         return 0;
     }
     SetFileSize(out, 0, OFFSET_BEGINNING);
-    sprintf(line, "Stack 262144\nTermic:TermicAgent %s --project \"%s\"\n", action, target);
+#ifndef TERMIC_AGENT_EXEC
+#define TERMIC_AGENT_EXEC "Termic:TermicAgent"
+#endif
+    snprintf(line, sizeof(line), "Stack 262144\n%s %s --project \"%s\"\n", TERMIC_AGENT_EXEC, action, target);
     join(path, target, ".job");
     if (!save_text(path, line, 1024))
     {
@@ -1015,31 +907,21 @@ static void launch(const char *action, int page)
 {
     if(save_current()) launch_at(current,action,page);
 }
-/* Both inputs share the existing asynchronous workspace worker. The play
- * button uses a nonempty inline draft first; Return in the field uses it alone. */
-static void cli_submit(ULONG id)
+/* The field sends a line to the same Shell as direct keyboard input. */
+static void cli_submit(void)
 {
-    char path[PATH_SIZE],line[1024];int inline_command=0;
-    if(id!=CLI_FIELD) {
-        if(!cli_capture() || (id==CLI_INLINE &&
-           value(cli_output,MUIA_TextEditor_CursorY)!=cli_console.row)) {
-            message("Type on the final > line. Escape restores the command prompt.");return;
-        }
-        inline_command=id==CLI_INLINE || *cli_console.draft;
-    }
-    snprintf(line,sizeof(line),"%s",inline_command?cli_console.draft:
-        (char *)value(command,MUIA_String_Contents));
-    {const char *p=line;while(*p==' ')p++;if(!*p)return;}
-    if(!*current){message("Select a project or task before running a command.");return;}
-    if(busy(current)){message("A job is already running in this workspace. Your command is kept.");return;}
-    if(!save_current())return;
-    join(path,current,"command.txt");
-    if(!save_text(path,line,1024)){message("Cannot save the command. Your input is kept.");return;}
-    if(launch_at(current,value(command_mode,MUIA_Cycle_Active)==1?"--rexx":
-        value(command_mode,MUIA_Cycle_Active)==2?"--python":"--shell",-1)) {
-        if(inline_command){*cli_console.draft=0;cli_render();}
-        else set(command,MUIA_String_Contents,"");
-    }
+ char line[1024],wrapped[1024];const char *text=(char *)value(command,MUIA_String_Contents);
+ ULONG mode=value(command_mode,MUIA_Cycle_Active);
+ int interactive=cli_current && (cli_current->session.flags&CLI_RAW);
+ if(mode>=3 && !cli_pi_visible()){cli_view_mode();return;}
+ if(!*text && mode<2 && !interactive){cli_view_start();set(win,MUIA_Window_ActiveObject,cli_output);return;}
+ if(mode && !interactive){
+  if(strlen(text)>950){message("Command is too long.");return;}
+  snprintf(wrapped,sizeof(wrapped),"%s %s",mode==1?"SYS:Rexxc/RX":mode==2?"Termic:Tools/MicroPython/micropython":mode==3?"C:Pi python3":"C:Pi",text);text=wrapped;
+ }
+ if(strlen(text)>1022){message("Command is too long.");return;}
+ snprintf(line,sizeof(line),"%s\n",text);
+ if(cli_view_input(line,strlen(line)))set(command,MUIA_String_Contents,"");
 }
 /* Follow the latest activity without disturbing a clipboard selection.
  * Catch up to the bottom when the selection is released. */
@@ -1209,7 +1091,7 @@ static void configure(int permanent)
     if (!valid)
     {
         message(
-            "Enter a model without spaces and a project drawer using letters, digits, : / _ -.");
+            "Enter a model without spaces and a Workspace drawer using letters, digits, : / _ -.");
         return;
     }
     if (!*k)
@@ -1240,8 +1122,8 @@ static void configure(int permanent)
     message(
         !ok ? "Some preferences could not be written. Check free space and protection, then retry."
         : permanent
-            ? "Preferences saved. Restart Termic to use a changed project drawer."
-            : "Preferences in use until reboot. Restart Termic for a changed project drawer.");
+            ? "Preferences saved. Restart Termic to use a changed Workspace drawer."
+            : "Preferences in use until reboot. Restart Termic for a changed Workspace drawer.");
 }
 #include "responsive_ui.h"
 #include "profiles_ui.h"
@@ -1324,12 +1206,19 @@ static void open_about(void)
 #include "change_review_ui.h"
 #include "project_search_ui.h"
 #include "taskflow_ui.h"
+static int navigation_queue_reserved(const char *path)
+{
+    int i=flow_find(&task_flow,path);
+    return i>=0 && (task_flow.items[i].state==FLOW_QUEUED || task_flow.items[i].state==FLOW_RUNNING);
+}
 #include "messages_ui.h"
 #include "recovery_ui.h"
 #include "broadcast_ui.h"
 #include "scratchpads_ui.h"
 #include "git_ui.h"
-static Object *menu_items[COMMANDSCLOSE + 1];
+#include "workspace_form_ui.h"
+#include "images_ui.h"
+static Object *menu_items[NAV_DELETE_TASK + 1];
 static Object *edit_target(void)
 {
     Object *active = (Object *)value(win, MUIA_Window_ActiveObject);
@@ -1351,6 +1240,12 @@ static void update_menus(void)
     int marked = o && value(o, MUIA_TextEditor_AreaMarked);
     int running = *current && busy(current);
     int editable = *current && !running;
+    menu_enabled(NAV_DELETE_PROJECT,*project!=0);
+    menu_enabled(NAV_DELETE_TASK,*current!=0);
+    menu_enabled(NAV_HIDE_PROJECT,*project!=0);
+    menu_enabled(NAV_ARCHIVE_PROJECT,*project!=0);
+    menu_enabled(NAV_HIDE_TASK,*current!=0);
+    menu_enabled(NAV_ARCHIVE_TASK,*current!=0);
     menu_enabled(CUT, writable && marked);
     menu_enabled(COPY, marked);
     menu_enabled(PASTE, writable);
@@ -1374,7 +1269,7 @@ static void menu_item(Object *menu, const char *title, const char *shortcut, int
     DoMethod(menu, OM_ADDMEMBER, item);
     if (id)
     {
-        if (id <= COMMANDSCLOSE) menu_items[id] = item;
+        if (id <= NAV_DELETE_TASK) menu_items[id] = item;
         notify(item, MUIA_Menuitem_Trigger, MUIV_EveryTime, id);
     }
 }
@@ -1387,11 +1282,16 @@ static Object *new_menu(Object *strip, const char *title)
 static Object *build_menus(void)
 {
     Object *strip = MenustripObject, End;
-    Object *menu = new_menu(strip, "Project");
-    menu_item(menu, "New", "N", NEWPROJECT);
+    Object *menu = new_menu(strip, "Workspace");
+    menu_item(menu, "New Workspace...", "N", NEWPROJECT);
+    menu_item(menu, "Edit Workspace...", NULL, RENAMEPROJECT);
     menu_item(menu, "Open...", "O", IMPORTPROJECT);
     menu_item(menu, NM_BARLABEL, NULL, 0);
     menu_item(menu, "Save", "S", SAVE);
+    menu_item(menu, NM_BARLABEL, NULL, 0);
+    menu_item(menu,"Hide Workspace",NULL,NAV_HIDE_PROJECT);
+    menu_item(menu,"Archive Workspace",NULL,NAV_ARCHIVE_PROJECT);
+    menu_item(menu,"Delete Workspace...",NULL,NAV_DELETE_PROJECT);
     menu_item(menu, NM_BARLABEL, NULL, 0);
     menu_item(menu, "About...", "?", ABOUT);
     menu_item(menu, NM_BARLABEL, NULL, 0);
@@ -1407,11 +1307,15 @@ static Object *build_menus(void)
     menu_item(menu, "Undo", "Z", UNDO);
     menu_item(menu, "Redo", NULL, REDO);
     menu_item(menu, "Find in workspace...", "F", PS_OPEN);
-    menu = new_menu(strip, "Workspace");
-    menu_item(menu, "New Task", NULL, NEWTASK);
+    menu = new_menu(strip, "Task");
+    menu_item(menu, "New Task...", NULL, NEWTASK);
+    menu_item(menu, "Edit Task...", NULL, RENAMETASK);
     menu_item(menu, "Follow-up messages...", "T", MQ_OPEN);
     menu_item(menu, "Install agent instructions", NULL, INSTRUCTIONS);
     menu_item(menu, "Mark Done", NULL, MARKDONE);
+    menu_item(menu,"Hide task",NULL,NAV_HIDE_TASK);
+    menu_item(menu,"Archive task",NULL,NAV_ARCHIVE_TASK);
+    menu_item(menu,"Delete task...",NULL,NAV_DELETE_TASK);
     menu_item(menu, NM_BARLABEL, NULL, 0);
     menu_item(menu, "Build", "B", BUILD);
     menu_item(menu, "Run", "R", RUN);
@@ -1426,6 +1330,9 @@ static Object *build_menus(void)
     menu_item(menu, "Scratchpads...", "L", SP_OPEN);
     menu_item(menu, "Review agent edits...", "U", CR_OPEN);
     menu_item(menu, "Git branches and worktrees...", "G", GT_OPEN);
+    menu_item(menu, "Pi / A314 jobs...", NULL, GT_PI);
+    menu_item(menu, "Pi console...", NULL, PI_CONSOLE);
+    menu_item(menu,"Task image attachments...",NULL,IM_OPEN);
     menu_item(menu, "Activity / processes...", NULL, TM_ACTIVITY_OPEN);
     menu_item(menu, "Agent", "1", PAGE_AGENT);
     menu_item(menu, "Editor", "2", PAGE_EDITOR);
@@ -1447,6 +1354,8 @@ static Object *build_menus(void)
     menu = new_menu(strip, "Help");
     menu_item(menu, "Contents...", NULL, HELP);
     menu_item(menu, "Keyboard shortcuts...", "K", SHORTCUTS);
+    navigation_menus=menu_items;
+    navigation_menu_titles();
     return strip;
 }
 #ifndef TERMIC_APP_BASE
@@ -1463,11 +1372,18 @@ static void workspace_fonts(void)
         if(!codefont)codefont=OpenDiskFont(&code);
     }
 }
+/* Only used at application startup. Do not force geometry during resize,
+ * zoom, or iconification: Intuition owns those transitions. */
+static int workspace_open_initial(void)
+{
+    set(win,MUIA_Window_Open,TRUE);
+    if(!value(win,MUIA_Window_Open))return 0;
+    set(win,MUIA_Window_ID,MAKE_ID('T','R','M','5'));
+    return 1;
+}
 static int build_ui(void)
 {
     Object *body,*agent,*editpage,*buildpage,*changes,*settings,*toolbar,*processorpage;
-    struct Screen *screen;
-    LONG initial_width=1000,initial_height=700;
     workspace_class=__termic_mui_class(MUIMasterBase,NULL,MUIC_Group,NULL,sizeof(struct WorkspaceData),(APTR)workspace_dispatch);
     if(!workspace_class)return 0;
     workspace_fonts();
@@ -1478,33 +1394,30 @@ static int build_ui(void)
     if (!app)
         return 0;
     project_pane=VGroup,GroupFrame,InnerSpacing(2,2),MUIA_Group_Spacing,2,
-        Child,label("Projects"),Child,list(&projects),Child,projectname=entry(120),
-        Child,project_actions=HGroup,MUIA_Group_Spacing,2,
-        Child,compact_button("New project",NEWPROJECT,AI_NEW,24),
-        Child,compact_button("Rename project",RENAMEPROJECT,AI_RENAME,24),
-        Child,compact_button("Import source drawer...",IMPORTPROJECT,AI_FOLDER,24),Child,HVSpace,End,End;
-    task_pane=VGroup,GroupFrame,InnerSpacing(2,2),MUIA_Group_Spacing,2,
-        Child,label("Tasks"),Child,list(&tasks),Child,taskname=entry(120),
-        Child,task_actions=HGroup,MUIA_Group_Spacing,2,
-        Child,compact_button("New task",NEWTASK,AI_NEW,24),
-        Child,compact_button("Rename task",RENAMETASK,AI_RENAME,24),
-        Child,compact_button("Kanban board",KB_OPEN,AI_KANBAN,24),
-        Child,compact_button("Task queue",Q_OPEN,AI_QUEUE,24),
-        Child,compact_button("Mark task done",MARKDONE,AI_DONE,24),Child,HVSpace,End,End;
-    workspace_left=mui_viewport(VGroup,Child,project_pane,Child,task_pane,End);
+        Child,label("Workspace"),
+        Child,HGroup,Child,navigation_caption("Show"),Child,navigation_filter=cycle(navigation_filters),End,
+        Child,navigation_view=navigation_list(),
+        Child,project_actions=HGroup,MUIA_Group_Spacing,4,
+        Child,compact_button("New Workspace, add task or edit selected...",WF_OPEN,AI_NEW,24),
+        Child,HVSpace,End,End;
+    task_actions=project_actions;task_pane=project_pane;
+    notify(navigation_view,MUIA_Listview_DoubleClick,TRUE,WF_EDIT);
+    set(navigation_view,MUIA_CycleChain,1);
+    set(navigation_view,MUIA_ShortHelp,"Click the arrow to expand/collapse. Click [+] beside a Workspace to add its task. Double-click a name to edit details. The bottom + offers New Workspace, Add Task and Edit Selected. Show filters reveal hidden/archived items.");
+    workspace_left=mui_viewport(VGroup,Child,project_pane,End);
     set(workspace_left,MUIA_Weight,22);
     file_pane=VGroup,GroupFrame,InnerSpacing(2,2),MUIA_Group_Spacing,2,
         Child,label("Files"),Child,list(&files),Child,newname=entry(180),Child,HGroup,
         Child,button("Create file",NEWFILE),Child,button("Refresh files",REFRESH),Child,HVSpace,End,End;
     cli_pane=VGroup,GroupFrame,InnerSpacing(2,2),MUIA_Group_Spacing,2,
         Child,command_mode=cycle(command_modes),
-        Child,cli_directory=elastic_label("Select a project or task"),Child,editor(&cli_output,0),Child,command=entry(1024),
-        Child,HGroup,Child,button("Execute",SHELL),Child,button("Cancel job",CANCEL),Child,HVSpace,End,End;
+        Child,cli_directory=elastic_label("Select a Workspace or task"),Child,editor(&cli_output,1),Child,command=entry(1024),
+        Child,HGroup,Child,cli_execute=button("Execute",SHELL),Child,button("Stop Shell",CLI_STOP_UI),Child,HVSpace,End,End;
     workspace_files=mui_viewport(VGroup,Child,file_pane,Child,files_balance=BalanceObject,End,Child,cli_pane,End);
     set(workspace_files,MUIA_Weight,23);
-    cli_log("");
-    set(cli_output,MUIA_ShortHelp,"Type after > and press Return to execute. Escape restores the prompt. Output is not an interactive terminal.");
-    set(command,MUIA_ShortHelp,"Command or script arguments in the selected workspace. Return executes; Shift F10 stops.");
+    cli_view_render();
+    set(cli_output,MUIA_ShortHelp,"Persistent Shell: click and type commands or interactive replies. Ctrl-C or Stop interrupts this Shell. EndCLI closes it. Right-Amiga-C copies selected text.");
+    set(command,MUIA_ShortHelp,"Send a line to the persistent Shell. CLI accepts Shell commands; ARexx prefixes RX; MicroPython and Pi Python 3 open a REPL with an empty field; Pi Linux opens the Pi shell. Pi files use the Pi filesystem.");
     agent=VGroup,MUIA_Group_Spacing,3,
         Child,VGroup,MUIA_Weight,80,Child,activity_caption=elastic_label("Activity: Agent (cyan) / Log (amber)"),
         Child,editor(&transcript,1),End,
@@ -1529,15 +1442,15 @@ static int build_ui(void)
         Child,HGroup,Child,findtext=entry(120),Child,button("Find",FIND),Child,button("Find next",FINDNEXT),Child,editor_save=button("Save",SAVE),End,End;
     buildpage=VGroup,Child,editor(&output,1),Child,diagnostic_view=list(&diagnostic_list),End;
     set(diagnostic_view,MUIA_Weight,20);set(output,MUIA_ShortHelp,"Build and job output. Double-click a compiler diagnostic to open its source location.");
-    changes=VGroup,Child,HGroup,Child,button("Status",GITSTATUS),Child,button("Diff",DIFF),Child,button("Init",GITINIT),End,
+    changes=VGroup,Child,HGroup,Child,button("Pi status",GITSTATUS),Child,button("Pi diff",DIFF),Child,button("Prepare Pi",GITINIT),End,
         Child,HGroup,Child,button("Review edits",CR_OPEN),Child,button("Branches",GT_OPEN),End,
-        Child,editor(&review,1),Child,commit=entry(256),Child,button("Stage source and commit",GITCOMMIT),End;
+        Child,editor(&review,1),Child,commit=entry(256),Child,button("Sync and commit on Pi",GITCOMMIT),End;
     set(commit,MUIA_ShortHelp,"Commit message. Configure Git identity in CLI first.");
     settings=VGroup,MUIA_Group_Spacing,3,
         Child,button("Agents / CLI / Scripts...",PF_OPEN),Child,button("Agent access / MCP...",AC_OPEN),
         Child,label("Default API model"),Child,model=entry(128),Child,label("API key (blank keeps saved key)"),
         Child,keyfield=StringObject,StringFrame,MUIA_String_Secret,TRUE,MUIA_String_MaxLen,512,MUIA_CycleChain,1,End,
-        Child,button("Test verified HTTPS",PROBE),Child,label("Project drawer (restart to apply)"),Child,projectdrawer=entry(180),
+        Child,button("Test verified HTTPS",PROBE),Child,label("Workspaces drawer (restart to apply)"),Child,projectdrawer=entry(180),
         Child,label("Build command (must produce Program.new)"),Child,buildcommand=entry(512),Child,HGroup,MUIA_Group_Spacing,6,Child,button("Save build command",SAVEBUILD),Child,HVSpace,End,
         Child,HGroup,MUIA_Group_Spacing,6,Child,button("Save preferences",SAVECONFIG),Child,button("Use",USECONFIG),Child,button("Cancel",CANCELCONFIG),Child,HVSpace,End,Child,HVSpace,End;
     processorpage=termic_monitor_page(app,monitor_fixture);
@@ -1558,12 +1471,6 @@ static int build_ui(void)
         MUIA_InnerLeft,2,MUIA_InnerRight,2,MUIA_InnerTop,2,MUIA_InnerBottom,2,
         Child,toolbar,Child,workspace_row,Child,status=elastic_label("Ready"),TAG_DONE);
     body=workspace_body;
-    screen=LockPubScreen(NULL);
-    if(screen) {
-        if(initial_width>screen->Width-24)initial_width=screen->Width-24;
-        if(initial_height>screen->Height-screen->BarHeight-37)initial_height=screen->Height-screen->BarHeight-37;
-        UnlockPubScreen(NULL,screen);
-    }
     /* Start compact so a small screen can open the window before its first
      * layout pass. Native MUI/Intuition controls handle drag, zoom and sizing. */
     set(workspace_brand,MUIA_ShowMe,FALSE);set(workspace_extra,MUIA_ShowMe,FALSE);
@@ -1571,9 +1478,14 @@ static int build_ui(void)
     set(workspace_left,MUIA_ShowMe,FALSE);set(workspace_files,MUIA_ShowMe,FALSE);
     set(workspace_balance_a,MUIA_ShowMe,FALSE);set(workspace_balance_b,MUIA_ShowMe,FALSE);
     win=MUI_NewObject(MUIC_Window,MUIA_Window_Title,"Termic Amiga " TERMIC_VERSION,
-        MUIA_Window_ScreenTitle,"Termic Amiga Workspace",MUIA_Window_ID,MAKE_ID('T','R','M','5'),
-        MUIA_Window_Width,initial_width,MUIA_Window_Height,initial_height,
-        MUIA_Window_AltWidth,MUIV_Window_AltWidth_Visible(100),MUIA_Window_AltHeight,MUIV_Window_AltHeight_Visible(100),
+        MUIA_Window_ScreenTitle,"Termic Amiga Workspace",
+        /* Defer the ID until first open so saved MUI geometry cannot override
+         * maximized startup. Later iconify/reopen retains the user's size. */
+        MUIA_Window_LeftEdge,0,MUIA_Window_TopEdge,MUIV_Window_TopEdge_Delta(0),
+        MUIA_Window_Width,MUIV_Window_Width_Visible(100),MUIA_Window_Height,MUIV_Window_Height_Visible(100),
+        MUIA_Window_AltLeftEdge,MUIV_Window_AltLeftEdge_Centered,
+        MUIA_Window_AltTopEdge,MUIV_Window_AltTopEdge_Centered,
+        MUIA_Window_AltWidth,MUIV_Window_AltWidth_Visible(75),MUIA_Window_AltHeight,MUIV_Window_AltHeight_Visible(75),
         MUIA_Window_Menustrip,build_menus(),MUIA_Window_RootObject,body,TAG_DONE);
     if (!win)
         return 0;
@@ -1591,8 +1503,8 @@ static int build_ui(void)
     notify(win, MUIA_Window_InputEvent, (ULONG) "-repeat help", HELP);
     notify(win, MUIA_Window_InputEvent, (ULONG) "shift help", ABOUT);
     notify(win, MUIA_Window_ActiveObject, MUIV_EveryTime, UPDATE_MENUS);
-    notify(projects, MUIA_List_Active, MUIV_EveryTime, PROJECT);
-    notify(tasks, MUIA_List_Active, MUIV_EveryTime, TASK);
+    notify(navigation, MUIA_List_Active, MUIV_EveryTime, NAV_SELECT);
+    notify(navigation_filter,MUIA_Cycle_Active,MUIV_EveryTime,NAV_FILTER);
     notify(files, MUIA_List_Active, MUIV_EveryTime, FILESEL);
     {
         const char *keys[] = {"-repeat f1", "-repeat f2", "-repeat f3", "-repeat f4",
@@ -1621,6 +1533,7 @@ static int build_ui(void)
     notify(newname, MUIA_String_Acknowledge, MUIV_EveryTime, NEWFILE);
     notify(commit, MUIA_String_Acknowledge, MUIV_EveryTime, GITCOMMIT);
     notify(command, MUIA_String_Acknowledge, MUIV_EveryTime, CLI_FIELD);
+    notify(command_mode,MUIA_Cycle_Active,MUIV_EveryTime,CLI_MODE);
     restore_preferences();
     {
         Object *editors[] = {source, prompt, transcript, output, review, cli_output};
@@ -1734,18 +1647,11 @@ int main(int argc, char **argv)
         if (*desired)
         {
             char *sub;
-            int i;
             strcpy(project, desired);
             sub = strstr(project, "/Tasks/");
             if (sub)
                 *sub = 0;
-            for (i = 0; i < project_count; i++)
-                if (!strcmp(project_paths[i], project))
-                    SetAttrs(projects, MUIA_NoNotify, TRUE, MUIA_List_Active, i, TAG_DONE);
             load_tasks();
-            for (i = 0; i < task_count; i++)
-                if (!strcmp(task_paths[i], desired))
-                    SetAttrs(tasks, MUIA_NoNotify, TRUE, MUIA_List_Active, i, TAG_DONE);
             load_workspace(desired);
         }
     }
@@ -1763,15 +1669,14 @@ int main(int argc, char **argv)
         arm_timer();
     if (storage_failed)
         message(
-            "Project volume could not mount. Using the local Projects drawer; check TermicStorage in Shell.");
-    set(win, MUIA_Window_Open, TRUE);
-    if (!value(win, MUIA_Window_Open))
+            "Workspace volume could not mount. Using the local Projects drawer; check TermicStorage in Shell.");
+    if (!workspace_open_initial())
         goto cleanup;
     workspace_layout();
     activity_scroll_bottom(transcript);
     flow_startup();message_startup();
     keymap_load();
-    if(monitor_fixture)workspace_select(9);
+    if(monitor_fixture)workspace_select(UI_PROCESSORS);
     while (!done)
     {
         update_menus();
@@ -1782,13 +1687,13 @@ int main(int argc, char **argv)
             char *name;
             if(workspace_event(id) || guide_event(id))continue;
             if(id==TM_ACTIVITY_OPEN) {
-                workspace_select(9);
+                workspace_select(UI_PROCESSORS);
                 continue;
             }
             if(id==5805){workspace_select(0);continue;}
             if(termic_monitor_event(id))continue;
-            if(id>=AC_OPEN && id<=AC_CANCEL) {access_event(id);continue;}
-            if(id>=PF_OPEN && id<=PF_ADDTINY) {profile_event(id);continue;}
+            if(id>=AC_OPEN && id<=AC_FORGET) {access_event(id);continue;}
+            if(id>=PF_OPEN && id<=PF_PRESET) {profile_event(id);continue;}
             if (shortcut_event(id) || broadcast_event(id)) continue;
             if(id>=PL_OPEN && id<=PL_INSERT) {prompts_event(id);continue;}
             if(id==ED_DIAGNOSTIC) {
@@ -1805,7 +1710,9 @@ int main(int argc, char **argv)
                 set(source,MUIA_TextEditor_ContentsChanged,FALSE);
                 colour_pending=1;colour_delay=1;arm_timer();continue;
             }
-            if(id>=GT_OPEN && id<=GT_PR) {git_event(id);continue;}
+            if(id>=IM_OPEN && id<=IM_CLOSE){images_event(id);continue;}
+            if(id>=WF_OPEN && id<=WF_CLOSE) {workspace_form_event(id);continue;}
+            if(id>=GT_OPEN && id<=GT_UPSTREAM) {git_event(id);continue;}
             if(id>=SP_OPEN && id<=SP_REFRESH) {pad_event(id);continue;}
             if(id>=RC_OPEN && id<=RC_QUEUE) {recovery_event(id);continue;}
             if(id>=MQ_OPEN && id<=MQ_CLEAR) {message_event(id);continue;}
@@ -1858,7 +1765,7 @@ int main(int argc, char **argv)
                 set(win, MUIA_Window_Activate, TRUE);
                 break;
             case FOCUSFILE:
-                workspace_select(7);
+                workspace_select(UI_FILES);
                 set(win, MUIA_Window_ActiveObject, newname);
                 break;
             case FOCUSEDITOR:
@@ -1870,7 +1777,7 @@ int main(int argc, char **argv)
                 set(win, MUIA_Window_ActiveObject, commit);
                 break;
             case FOCUSCOMMAND:
-                workspace_select(8);
+                workspace_select(UI_CLI);
                 set(win, MUIA_Window_ActiveObject, command);
                 break;
             case PAGE_AGENT:
@@ -1889,49 +1796,23 @@ int main(int argc, char **argv)
                 break;
             case QUIT:
             case MUIV_Application_ReturnID_Quit:
-                if (save_current() && pad_save())
+                if (save_current() && pad_save() && cli_view_close() && access_close())
                 {
                     done = 1;
                 }
                 break;
-            case PROJECT:
-                if (!loading && !save_current())
-                {
-                    int i;
-                    for (i = 0; i < project_count; i++)
-                        if (!strcmp(project_paths[i], project))
-                            SetAttrs(projects, MUIA_NoNotify, TRUE, MUIA_List_Active, i, TAG_DONE);
-                    break;
-                }
-                if (!loading)
-                {
-                    n = value(projects, MUIA_List_Active);
-                    if (n >= 0 && n < project_count)
-                    {
-                        strcpy(project, project_paths[n]);
-                        join(path, project, "name.txt");
-                        name = read_value(path, 120);
-                        set(projectname, MUIA_String_Contents, name ? name : "Starter project");
-                        free(name);
-                        load_tasks();
-                    }
-                }
-                break;
-            case TASK:
-                if (!loading && !save_current())
-                {
-                    int i;
-                    for (i = 0; i < task_count; i++)
-                        if (!strcmp(task_paths[i], current))
-                            SetAttrs(tasks, MUIA_NoNotify, TRUE, MUIA_List_Active, i, TAG_DONE);
-                    break;
-                }
-                if (!loading)
-                {
-                    n = value(tasks, MUIA_List_Active);
-                    if (n >= 0 && n < task_count)
-                        load_workspace(task_paths[n]);
-                }
+            case NAV_SELECT:
+            case NAV_TOGGLE:
+            case NAV_FILTER:
+            case NAV_HIDE_PROJECT:
+            case NAV_HIDE_TASK:
+            case NAV_ARCHIVE_PROJECT:
+            case NAV_ARCHIVE_TASK:
+            case NAV_DELETE_PROJECT:
+            case NAV_DELETE_TASK:
+            case NAV_DELETE_CONFIRM:
+            case NAV_DELETE_CANCEL:
+                navigation_event(id);
                 break;
             case FILESEL:
                 if (loading)
@@ -1963,11 +1844,11 @@ int main(int argc, char **argv)
                         if (i < 10000 && mkdir_safe(dest) && clone_sources(r->fr_Drawer, dest, 0))
                         {
                             join(np, dest, "name.txt");
-                            save_text(np, "Imported project", 120);
+                            save_text(np, "Imported Workspace", 120);
                             load_projects();
                             strcpy(project, dest);
                             load_tasks();
-                            message("Source drawer imported into an independent project.");
+                            message("Source drawer imported into an independent Workspace.");
                         }
                         else
                             message("Import failed. Check the selected drawer and disk space.");
@@ -1977,10 +1858,10 @@ int main(int argc, char **argv)
                 }
                 break;
             case NEWPROJECT:
-                create_workspace(0);
+                workspace_form_open(0,NULL);
                 break;
             case NEWTASK:
-                create_workspace(1);
+                workspace_form_open(1,NULL);
                 break;
             case SAVE:
                 if (save_current())
@@ -2025,7 +1906,8 @@ int main(int argc, char **argv)
                     launch("--agent", 0);
                 break;
             case CANCEL:
-                cancel();
+                if((Object *)value(win,MUIA_Window_ActiveObject)==cli_output || (Object *)value(win,MUIA_Window_ActiveObject)==command)cli_view_stop();
+                else cancel();
                 break;
             case FIND:
             case FINDNEXT:
@@ -2076,13 +1958,18 @@ int main(int argc, char **argv)
             case PROBE:
                 launch("--probe", 2);
                 break;
+            case CLI_MODE:
+                cli_view_mode();break;
+            case CLI_STOP_UI:
+                cli_view_stop();
+                break;
             case CLI_RESET:
-                cli_capture();cli_render();
+                cli_view_render();
                 break;
             case CLI_INLINE:
             case CLI_FIELD:
             case SHELL:
-                cli_submit(id);
+                cli_submit();
                 break;
             case GITSTATUS:
                 launch("--status", 3);
@@ -2117,6 +2004,7 @@ int main(int argc, char **argv)
                                   : id == SELECTALL ? "SELECTALL"
                                   : id == ERASE     ? "DELETE"
                                                     : "PASTE";
+                if(target==cli_output && id==PASTE){cli_view_paste();break;}
                 if (target)
                 {
                     DoMethod(target, MUIM_TextEditor_ARexxCmd, cmd);
@@ -2129,24 +2017,10 @@ int main(int argc, char **argv)
                 break;
             }
             case RENAMEPROJECT:
+                workspace_form_open(2,project);
+                break;
             case RENAMETASK:
-                name = (char *)value(id == RENAMEPROJECT ? projectname : taskname,
-                                     MUIA_String_Contents);
-                join(path, id == RENAMEPROJECT ? project : current, "name.txt");
-                if (!busy(current) && *name && save_text(path, name, 120))
-                {
-                    task_row(current);
-                    if (id == RENAMEPROJECT)
-                    {
-                        int i = value(projects, MUIA_List_Active);
-                        DoMethod(projects, MUIM_KillNotify, MUIA_List_Active);
-                        DoMethod(projects, MUIM_List_Remove, i);
-                        DoMethod(projects, MUIM_List_InsertSingle, name, i);
-                        set(projects, MUIA_List_Active, i);
-                        notify(projects, MUIA_List_Active, MUIV_EveryTime, PROJECT);
-                    }
-                    message("Name saved.");
-                }
+                workspace_form_open(2,current);
                 break;
             case MARKDONE:
                 join(path, current, "state.txt");
@@ -2167,15 +2041,19 @@ int main(int argc, char **argv)
         /* Reconcile geometry after MUI processes input, including resize
          * events that return no action ID, before sleeping again. */
         workspace_layout();
+        cli_view_poll();
+        access_poll();
+        if(cli_quitting && cli_view_close() && access_close())break;
         termic_monitor_poll();
         if (signals)
         {
-            received = Wait(signals | termic_monitor_signals() | SIGBREAKF_CTRL_C | SIGBREAKF_CTRL_D | TERMIC_GUI_CLOSE_SIGNAL | (1UL << timer_port->mp_SigBit));
+            received = Wait(signals | cli_view_signals() | access_signals() | termic_monitor_signals() | SIGBREAKF_CTRL_C | SIGBREAKF_CTRL_D | TERMIC_GUI_CLOSE_SIGNAL | (1UL << timer_port->mp_SigBit));
             termic_monitor_poll();
+            cli_view_poll();access_poll();
             if (received & SIGBREAKF_CTRL_D) {refresh_mcp_tasks();flow_changed();flow_tick();}
             if (received & (SIGBREAKF_CTRL_C | TERMIC_GUI_CLOSE_SIGNAL))
             {
-                if (save_current() && pad_save())
+                if (save_current() && pad_save() && cli_view_close() && access_close())
                     done = 1;
             }
             if (timer_pending && CheckIO((struct IORequest *)timer_io))
@@ -2185,7 +2063,7 @@ int main(int argc, char **argv)
                 search_tick();
                 job_timer_elapsed+=timer_slice;
                 if(job_timer_elapsed>=500000) {job_timer_elapsed=0;poll_jobs();}
-                if(search_running() || any_jobs() || colour_pending || messages_pending())arm_timer();
+                if(search_running() || any_jobs() || colour_pending || messages_pending() || access_busy())arm_timer();
             }
         }
     }
@@ -2205,9 +2083,11 @@ cleanup:
         DeleteMsgPort(timer_port);
     termic_monitor_close();
     activity_clear(&activity);
-    cli_console_clear(&cli_console);
+    cli_view_cleanup();access_cleanup();
+    navigation_clear();
     if (app)
         MUI_DisposeObject(app);
+    navigation_free_class();
     guide_free(&guide_doc);
     cJSON_Delete(prompts_items);
     cJSON_Delete(prompts_defaults);

@@ -1,2 +1,5 @@
 # README artwork is documentation only; omit it from downloadable source archives.
 /docs/screenshots export-ignore
+
+# Unified diff context lines retain their required single-space prefix.
+/scripts/pi/patches/*.patch whitespace=-blank-at-eol

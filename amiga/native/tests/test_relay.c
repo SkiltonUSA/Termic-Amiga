@@ -45,5 +45,16 @@ int main(void)
     assert(send(&s,s.id,2,"ping",",\"reply_slot\":0",&ok)==0 && ok && s.reply_slot==0);
     assert(send(&s,s.id,2,"tool",",\"reply_slot\":0,\"name\":\"build\",\"arguments\":{}",&ok)==-1 && executed==1);
     assert(send(&s,s.id,3,"ping","",&ok)==0 && ok && s.reply_slot==-1);
-    fclose(transcript);puts("Relay: stale IDs, sequence, limits, session and completion passed.");return 0;
+    memset(&s,0,sizeof(s));strcpy(s.id,"fixture");s.append=append;s.limit=1;s.effort_required=1;
+    assert(send(&s,s.id,1,"ping","",&ok)==-1 && !s.effort_ready);
+    assert(send(&s,s.id,1,"tool",",\"name\":\"build\",\"arguments\":{}",&ok)==-1 && executed==1);
+    assert(send(&s,s.id,1,"ping",",\"effort_control\":true",&ok)==0 && ok && s.effort_ready);
+    assert(send(&s,s.id,2,"ping","",&ok)==0 && ok);
+    memset(&s,0,sizeof(s));strcpy(s.id,"fixture");s.append=append;s.limit=1;
+    s.images_required=s.session_required=s.advice_required=1;
+    assert(send(&s,s.id,1,"ping","",&ok)==-1);
+    assert(send(&s,s.id,1,"ping",",\"image_control\":true,\"session_control\":true,\"advice_control\":true",&ok)==0 && ok);
+    assert(s.images_ready && s.session_ready && s.advice_ready);
+    assert(send(&s,s.id,2,"ping","",&ok)==0 && ok);
+    fclose(transcript);puts("Relay: stale IDs, sequence, limits, session, effort handshake and completion passed.");return 0;
 }

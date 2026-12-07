@@ -1,6 +1,6 @@
 /* Broadcast creates separate task copies, then queues them paused for review. */
 enum { BC_CLOSE=5800,BC_QUEUE };
-static Object *broadcast_window,*broadcast_profiles,*broadcast_note;
+static Object *broadcast_window,*broadcast_profiles,*broadcast_note,*broadcast_race;
 static char broadcast_ids[PROFILE_MAX][32],broadcast_source[PATH_SIZE];
 static int broadcast_count;
 static void broadcast_open(void)
@@ -18,6 +18,7 @@ static void broadcast_open(void)
    WindowContents,VGroup,Child,label("Select agents (Shift-click for several). Each gets a new, independent copy of this task."),
    Child,HGroup,Child,VGroup,MUIA_Weight,35,Child,label("Agent profiles"),Child,view,End,
    Child,VGroup,MUIA_Weight,65,Child,label("Shared instruction"),Child,editor(&broadcast_text,0),End,End,
+   Child,HGroup,Child,broadcast_race=CheckMark(FALSE),Child,label("Race: first successful task stops the other copies"),Child,HVSpace,End,
    Child,broadcast_note=label(""),
    Child,label("Queue copies pauses dispatch. Review them, set the worker limit, then Resume. YOLO is off."),
    Child,HGroup,Child,button("Queue copies",BC_QUEUE),Child,HVSpace,Child,button("Cancel",BC_CLOSE),End,End,End;
@@ -64,7 +65,7 @@ fail:
 }
 static void broadcast_queue(void)
 {
- LONG row=MUIV_List_NextSelected_Start;int chosen[PROFILE_MAX],count=0,i,n,added=0,ok=1;
+ LONG row=MUIV_List_NextSelected_Start;int chosen[PROFILE_MAX],count=0,i,n,added=0,ok=1,race=0;
  char target[PATH_SIZE],path[PATH_SIZE],notice[200],*text,*p;
  if(!flow_valid || strcmp(current,broadcast_source) || busy(current) || !save_current()) {
   set(broadcast_note,MUIA_Text_Contents,"Source changed or is busy. Close and reopen Broadcast from the intended task.");return;
@@ -78,6 +79,11 @@ static void broadcast_queue(void)
  if(!count || task_flow.count+count>FLOW_MAX) {
   set(broadcast_note,MUIA_Text_Contents,!count?"Select at least one agent.":"Not enough queue slots. Remove finished entries first.");return;
  }
+ if(value(broadcast_race,MUIA_Selected)) {
+  if(count<2 || !(race=flow_race_id(&task_flow))) {
+   set(broadcast_note,MUIA_Text_Contents,"A race needs at least two agents and an available group ID.");return;
+  }
+ }
  text=(char *)DoMethod(broadcast_text,MUIM_TextEditor_ExportText);if(!text)return;
  for(p=text;isspace((unsigned char)*p);p++);
  if(!*p || strlen(text)>8192) {FreeVec(text);set(broadcast_note,MUIA_Text_Contents,"Enter an instruction of 1 to 8192 bytes.");return;}
@@ -86,7 +92,9 @@ static void broadcast_queue(void)
   *target=0;
   if(!broadcast_copy(current,project,&profile_live.items[chosen[i]],text,target)){ok=0;break;}
   n=task_flow.count;
-  if(!flow_add(&task_flow,target,0) || !flow_persist()) {task_flow.count=n;ok=0;break;}
+  if(!flow_add(&task_flow,target,0)) {ok=0;break;}
+  task_flow.items[n].race=race;
+  if(!flow_persist()) {task_flow.count=n;ok=0;break;}
   queue_marker(target,1);join(path,target,".queued");
   if(!exists(path)) {task_flow.items[n].state=FLOW_ATTENTION;flow_persist();ok=0;break;}
   added++;

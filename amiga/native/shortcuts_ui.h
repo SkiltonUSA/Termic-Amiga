@@ -54,6 +54,9 @@ static void show_shortcuts(void)
                 "Right Amiga I  Tools > Process Monitor (from any workspace page)\n"
                 "Right Amiga F  Find in workspace       Right Amiga U  Review edits\n"
                 "Right Amiga T  Follow-up messages      Right Amiga D  Recovery\n\n"
+                "CLI: Return submits; Up/Down recalls Shell history; Ctrl-C interrupts.\n"
+                "Shift-F10 stops CLI when focused. Ctrl-D leaves a Python REPL.\n"
+                "Guide: click orange links, or press Return at a link cursor.\n\n"
                 "Not available: image paste, reasoning adjustment and subagent switching.\n"
                 "Use Right Amiga V for text paste. Symbols use US keyboard positions.\n"
                 "Selection: Ctrl Space to finish, Right Amiga C to copy. Esc returns to prompt."),
@@ -81,7 +84,7 @@ static void show_commands(void)
             Child, shortcut_column("\33bCommands\33n\nChoose an action, or type a slash command and press Tab."),
             Child, button("/prompts    Prompt library", PL_OPEN),
             Child, button("/keymap    Keyboard shortcuts", SHORTCUTS),
-            Child, button("/instructions    Install project instructions", INSTRUCTIONS),
+            Child, button("/instructions    Install Workspace instructions", INSTRUCTIONS),
             Child, button("/cli    CLI command panel", FOCUSCOMMAND),
             Child, button("/editor    Code editor", FOCUSEDITOR),
             Child, button("/history    Transcript", HISTORY),

@@ -50,7 +50,11 @@ same task across refreshes; newly created or exited tasks can change row indices
 
 CPU is a statistical VBlank sample of the running Exec task, reset each refresh
 interval. Short jobs can be missed; this is not cycle-accurate accounting.
-The interval duration uses the system VBlank rate. Unassigned samples include
+The observed span divides samples by the system VBlank rate; it is not elapsed
+wall time. Metrics... in the integrated page explains all measurement sources.
+Selected details include Exec received/waiting signal masks in hexadecimal,
+not message counts. CPU clock speed, temperature and full per-task heap are
+explicitly unavailable. Unassigned samples include
 departed/unlisted tasks and hash collisions. Zero
 samples mean unavailable. Global Chip/Fast figures are OS free/total values.
 `tc_MemEntry` tracks only some allocations, not total private heap or RSS.

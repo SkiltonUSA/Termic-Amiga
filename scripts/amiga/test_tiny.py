@@ -64,6 +64,7 @@ int run_relay_handoff(const char *id,const char *task) {
  assert(strlen(task)<=8192);handoffs++;assert(append_transcript("HOST_REPLY_MEMORY_MARKER\n"));return 0;
 }
 #include "tiny_assistant.h"
+#define tiny_local(task) tiny_local_access(task,1)
 int cancel_requested(void){return stopped;}
 static LONG run_binary_input(const char *command,const char *args,const char *input) {
  char *text=read_text(input,100);++calls;
@@ -75,6 +76,8 @@ static LONG run_binary_input(const char *command,const char *args,const char *in
 }
 ''' + 'int append_transcript' + append + implementation + r'''
 int main(void) {
+ /* The shared Guide header also supplies a GUI-only hit-test helper. */
+ (void)guide_link_at;
  struct AgentProfile p;char *text;
  memset(&p,0,sizeof(p));strcpy(p.model,"tiny-2.1");strcpy(p.command,"Termic:Tools/Tiny/tiny68k");
  assert(save_text("task.txt","What is the capital of Peru?",100));
@@ -112,6 +115,22 @@ int main(void) {
  assert(tiny_local("/read SYS:secret.txt")==-1);
  assert(tiny_local("/write main.c hacked")==-1);
  text=read_text("main.c",100);assert(text && !strcmp(text,"original source"));free(text);
+
+ assert(tiny_local("/edit {\"file\":\"main.c\",\"find\":\"original\",\"replace\":\"updated\"}")==-1);
+ assert(tiny_local_access("/edit {\"file\":\"main.c\",\"find\":\"original\",\"replace\":\"updated\"}",0)==1);
+ text=read_text("main.c",100);assert(text && !strcmp(text,"updated source"));free(text);
+ {struct ChangeReview review;assert(review_load(&review,"") && review.count==1);assert(review_resolve("",0,1));}
+ text=read_text("main.c",100);assert(text && !strcmp(text,"original source"));free(text);
+ assert(tiny_local_access("/edit {\"file\":\"main.c\",\"find\":\"o\",\"replace\":\"x\"}",0)==-1);
+ assert(tiny_local_access("/edit {\"file\":\"main.c\",\"find\":\"missing\",\"replace\":\"x\"}",0)==-1);
+ assert(tiny_local_access("/edit {\"file\":\"../outside.c\",\"find\":\"original\",\"replace\":\"x\"}",0)==-1);
+ assert(tiny_local_access("/edit {\"file\":\"AGENTS.md\",\"find\":\"original\",\"replace\":\"x\"}",0)==-1);
+ assert(tiny_local_access("/edit {\"file\":\"main.c\",\"find\":\"original\",\"replace\":\"\\u0000\"}",0)==-1);
+ assert(tiny_local_access("/edit {\"file\":\"main.c\",\"find\":\"original\",\"replace\":\"\\u00e9\"}",0)==-1);
+ stopped=1;assert(tiny_local_access("/edit {\"file\":\"main.c\",\"find\":\"original\",\"replace\":\"x\"}",0)==-1);stopped=0;
+ text=read_text("main.c",100);assert(text && !strcmp(text,"original source"));free(text);
+ /* Refresh the read after edit cases evicted older bounded-memory turns. */
+ assert(tiny_local("/read main.c")==1);
  assert(tiny_local("/history")==1);
  assert(tiny_local("/recall MUI")==1);
  text=tiny_handoff_text("Review this file without editing it.");assert(text && strstr(text,"Use MUI 5"));free(text);
@@ -148,6 +167,6 @@ int main(void) {
             subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations',
                             '-fsanitize=address,undefined','-I',str(ROOT/'amiga/native'),str(source),
                             str(ROOT/'amiga/native/files.c'),str(ROOT/'amiga/native/workspace.c'),
-                            str(ROOT/'amiga/native/profiles.c'),str(ROOT/'amiga/native/vendor/cJSON.c'),
+                            str(ROOT/'amiga/native/profiles.c'),str(ROOT/'amiga/native/change_review.c'),str(ROOT/'amiga/native/vendor/cJSON.c'),
                             '-o',str(binary)],check=True)
             subprocess.run([str(binary)],cwd=d,check=True)

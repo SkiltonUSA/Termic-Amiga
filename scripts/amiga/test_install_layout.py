@@ -23,7 +23,7 @@ class LayoutTests(unittest.TestCase):
             root = Path(tmp)
             for name in ROOT_FILES: (root/name).write_bytes(b'fixture')
             for name in ROOT_DRAWERS: (root/name).mkdir()
-            for name in ('TermicNative', 'TermicAgent', 'TermicMCP', 'TermicStorage', 'TermicCheck',
+            for name in ('TermicNative', 'TermicCLI', 'TermicAgent', 'TermicMCP', 'TermicStorage', 'TermicCheck',
                          'Termic.guide', 'BuildNative', 'Setup', 'InstallSDK', 'InstallUI'):
                 (root/'Program'/name).write_bytes(b'fixture')
             (root/'Projects/Starter').mkdir()

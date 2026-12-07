@@ -27,7 +27,22 @@ For the Mac app, run the packaged executable with
 Inspect every capture before copying it into `docs/screenshots/`; a passing
 capture transfer alone does not prove text is visible or the layout is useful.
 
-## Current source gallery
+## Current development candidate — 6 December 2026
+
+The Workspace image comes from `accept_workspace_form.py`; the agent controls
+and task-image window come from `accept_profile_options.py`. These are isolated
+native fixtures on the A4000TX with synthetic names, scripts and image input.
+Save/Use/Cancel, provider gating, attachment add/remove, the busy-task guard,
+compact resizing and normal fixture shutdown passed. Both new window captures
+were inspected. No running user workspace was closed.
+
+![Expandable Workspace/task navigation](screenshots/workspace-navigation.png)
+
+![Native agent controls](screenshots/agent-controls.png)
+
+![Explicit task image attachments](screenshots/task-images.png)
+
+## Earlier release gallery
 
 These Amiga captures were made on 22 November 2026 after the 0.2.0 Beta
 release, including the shared-palette contrast fix. The Guide also shows the
@@ -57,8 +72,9 @@ the packaged 0.2.0 Beta proxy in demonstration mode.
 
 Orange labels identify local links. On a full Workbench palette, MUI uses
 the nearest available shared colour (amber/yellow in this capture), keeping
-the links distinct from the light body text. Choose the matching related topic below
-the text and press Open; the text area itself is read-only.
+the links distinct from the light body text. This historical capture predates clickable text links. The current development
+Guide supports clicking wrapped links, keyboard activation and history; the
+body remains read-only.
 
 ![MUI Guide contents](screenshots/guide.png)
 

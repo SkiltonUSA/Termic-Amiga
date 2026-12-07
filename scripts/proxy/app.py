@@ -13,7 +13,7 @@ import codex_relay
 from bridge_client import DEFAULT_BRIDGE
 from host_process import executable_command
 
-VERSION = '0.2.1 Beta'
+VERSION = '0.2.5 Beta'
 PROVIDERS = ('codex', 'claude', 'cursor')
 
 
@@ -30,7 +30,7 @@ def find_agent(name):
 
 
 def read_config(state):
-    defaults = {'bridge': DEFAULT_BRIDGE, 'autostart': True,
+    defaults = {'bridge': DEFAULT_BRIDGE, 'autostart': True, 'parallel': 4,
                 **{name: find_agent(name) for name in PROVIDERS}}
     path = state / 'proxy.json'
     if path.exists():
@@ -39,6 +39,8 @@ def read_config(state):
             if key in saved and type(saved[key]) is type(defaults[key]): defaults[key] = saved[key]
     if defaults['bridge'].rstrip('/') in ('http://127.0.0.1:55010/mcp', 'http://localhost:55010/mcp'):
         defaults['bridge'] = DEFAULT_BRIDGE
+    if not 1 <= defaults['parallel'] <= 4:
+        raise ValueError('Host worker limit must be 1–4')
     return defaults
 
 
@@ -46,6 +48,7 @@ def arguments(state, config):
     args = codex_relay.parser().parse_args([])
     args.state_dir = state
     for key in ('bridge', *PROVIDERS): setattr(args, key, config[key])
+    args.parallel = config.get('parallel', 4)
     return args
 
 
@@ -69,6 +72,11 @@ async def relay_worker(state):
 
 def worker_entry():
     if len(sys.argv) < 2: return False
+    if sys.argv[1] == '--pi-adapter':
+        import pi_adapter
+        sys.argv = [sys.argv[0], *sys.argv[2:]]
+        pi_adapter.main()
+        return True
     if sys.argv[1] == '--mcp-worker':
         # Windowed builds still need real pipes for the CLI's stdio MCP client.
         if os.name == 'nt' and (sys.stdin is None or sys.stdout is None):
@@ -107,7 +115,12 @@ def worker_entry():
         temporary.write_text(json.dumps(payload)); temporary.replace(target)
         return True if payload['ok'] else 1
     if sys.argv[1] == '--self-test':
-        import cli_relay, relay_mcp, git_service
+        import cli_relay, relay_mcp, git_service, gateway_dialog, gateway_discovery
+        async def check_thread_runtime():
+            import threading
+            parent = threading.get_ident()
+            assert await asyncio.to_thread(threading.get_ident) != parent
+        asyncio.run(check_thread_runtime())
         from PySide6.QtWidgets import QApplication
         app = QApplication([])
         from PySide6.QtCore import QTimer
@@ -123,7 +136,7 @@ def gui():
     from PySide6.QtCore import QUrl
     from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QFormLayout,
         QDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
-        QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
+        QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget)
     from cli_relay import clean_env
 
     class Window(QMainWindow):
@@ -131,11 +144,11 @@ def gui():
             super().__init__()
             self.state, self.fixture = state, fixture
             self.config = read_config(state) if not fixture else {'bridge': DEFAULT_BRIDGE,
-                'autostart': False, **{p: p for p in PROVIDERS}}
+                'autostart': False, 'parallel': 4, **{p: p for p in PROVIDERS}}
             self.setWindowTitle('Termic AI Proxy'); self.resize(860, 680)
             self.relay = QProcess(self); self.relay.finished.connect(self.finished)
             self.relay.errorOccurred.connect(self.worker_error)
-            self.recovery_process = None; self.recovery_dialog = None
+            self.recovery_process = None; self.recovery_dialog = None; self.gateway_dialog = None
             self.jobs = []; self.closing = False; self.offset = 0
             page = QWidget(); self.setCentralWidget(page); layout = QVBoxLayout(page)
             layout.setContentsMargins(24, 22, 24, 20); layout.setSpacing(14)
@@ -144,10 +157,14 @@ def gui():
             layout.addWidget(QLabel('Connect your Amiga to Codex, Claude and Cursor on this computer.'))
             connection = QGroupBox('Amiga connection'); form = QFormLayout(connection); form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
             self.bridge = QLineEdit(self.config['bridge']); form.addRow('Amiga bridge MCP URL', self.bridge)
+            self.gateway_button = QPushButton('Find and pair an Amiga'); self.gateway_button.clicked.connect(self.open_gateway)
+            form.addRow(self.gateway_button)
+            self.parallel = QSpinBox(); self.parallel.setRange(1, 4); self.parallel.setValue(self.config['parallel'])
+            form.addRow('Simultaneous host tasks', self.parallel)
             self.auto = QCheckBox('Start the proxy when this app opens'); self.auto.setChecked(self.config['autostart'])
             form.addRow(self.auto); layout.addWidget(connection)
             group = QGroupBox('AI agents'); grid = QGridLayout(group)
-            self.fields = {}; self.labels = {}; self.controls = [self.bridge, self.auto]
+            self.fields = {}; self.labels = {}; self.controls = [self.bridge, self.auto, self.parallel]
             for row, provider in enumerate(PROVIDERS):
                 label = QLabel(provider.title()); grid.addWidget(label, row, 0)
                 field = QLineEdit(self.config[provider]); field.setPlaceholderText('Path to agent executable')
@@ -158,7 +175,7 @@ def gui():
                 status = QLabel('Not checked'); self.labels[provider] = status; grid.addWidget(status, row, 5)
                 self.controls.extend([field, browse, login])
             layout.addWidget(group)
-            hint = QLabel('On the Amiga: Settings > Agents / CLI / Scripts. Add an agent, set its Model, then Save.\nCredentials stay on this computer. One Amiga task runs at a time.')
+            hint = QLabel('On the Amiga: select Codex or Claude for coding, set its Model, then Save.\nTiny handles offline guide answers and small edits. Credentials stay on this computer.')
             hint.setWordWrap(True); layout.addWidget(hint)
             actions = QHBoxLayout(); self.start_button = QPushButton('Start proxy'); self.stop_button = QPushButton('Stop')
             self.start_button.clicked.connect(self.start); self.stop_button.clicked.connect(self.stop); self.stop_button.setEnabled(False)
@@ -182,12 +199,23 @@ def gui():
             url = self.bridge.text().strip(); parsed = urlparse(url)
             if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
                 raise ValueError('Enter an HTTP(S) MCP URL without embedded credentials.')
-            self.config = {'bridge': url, 'autostart': self.auto.isChecked(),
+            self.config = {'bridge': url, 'autostart': self.auto.isChecked(), 'parallel': self.parallel.value(),
                 **{p: self.fields[p].text().strip() for p in PROVIDERS}}
             if not all(self.config[p] for p in PROVIDERS): raise ValueError('Enter each agent command or executable path.')
             self.state.mkdir(parents=True, exist_ok=True, mode=0o700)
             path = self.state / 'proxy.json'; temporary = path.with_suffix('.tmp')
             temporary.write_text(json.dumps(self.config, indent=2)); temporary.replace(path)
+
+        def open_gateway(self):
+            if self.gateway_dialog is not None:
+                self.gateway_dialog.show(); self.gateway_dialog.raise_(); return
+            from gateway_dialog import GatewayDialog
+            dialog = GatewayDialog(self); self.gateway_dialog = dialog
+            def closed(_):
+                self.gateway_dialog = None
+                if self.closing: self.close()
+            dialog.finished.connect(closed)
+            dialog.show(); dialog.scan()
 
         def open_recovery(self):
             if self.recovery_dialog is not None:
@@ -334,6 +362,10 @@ def gui():
                 self.jobs.remove(process); process.deleteLater()
 
         def closeEvent(self, event):
+            if self.gateway_dialog is not None:
+                dialog = self.gateway_dialog
+                dialog.close()
+                if dialog.work is not None: self.closing = True; event.ignore(); return
             if self.recovery_dialog is not None:
                 if self.recovery_process is not None: event.ignore(); return
                 self.recovery_dialog.close()

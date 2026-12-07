@@ -1,6 +1,9 @@
 #include "prompts.h"
 static Object *prompts_window, *prompts_list, *prompts_title, *prompts_enabled, *prompts_note;
 static cJSON *prompts_defaults, *prompts_items;
+static Object *prompts_destination,*prompts_destination_note;
+static const char *prompt_destinations[]={"Task composer","Profile instructions",NULL};
+static char prompts_profile_id[32],prompts_task[PATH_SIZE],prompts_target_text[512];
 static int prompts_selected=-1, prompts_loading;
 enum { PL_OPEN=3000, PL_SELECT, PL_NEW, PL_DUPLICATE, PL_REMOVE, PL_RESET,
        PL_RESTORE, PL_UP, PL_DOWN, PL_SAVE, PL_USE, PL_CANCEL, PL_INSERT };
@@ -73,6 +76,13 @@ static void prompts_open(void)
     if(prompts_window && value(prompts_window,MUIA_Window_Open)) {
         set(prompts_window,MUIA_Window_Activate,TRUE);return;
     }
+    {
+        int n=value(profile_picker,MUIA_Cycle_Active);
+        prompts_profile_id[0]=0;snprintf(prompts_task,sizeof(prompts_task),"%s",current);
+        if(n>=0 && n<picker_count)snprintf(prompts_profile_id,sizeof(prompts_profile_id),"%s",profile_live.items[picker_row[n]].id);
+        snprintf(prompts_target_text,sizeof(prompts_target_text),"Task: %.300s\nProfile: %.63s",prompts_task,
+            n>=0 && n<picker_count?profile_live.items[picker_row[n]].name:"none selected");
+    }
     text=read_text("Termic:Prompts/defaults.json",PROMPTS_LIMIT);
     prompts_defaults=text?cJSON_Parse(text):NULL;free(text);
     stored_path=exists("ENV:Termic/prompts.json")?"ENV:Termic/prompts.json":"Termic:Config/prompts.json";
@@ -88,7 +98,7 @@ static void prompts_open(void)
             MUIA_Window_LeftEdge,MUIV_Window_LeftEdge_Centered,MUIA_Window_TopEdge,MUIV_Window_TopEdge_Centered,
             WindowContents,VGroup,InnerSpacing(12,10),MUIA_Group_Spacing,8,
             Child,label("\33bPrompts"),
-            Child,label("Termic's 17 defaults. Insert into the task composer, choose an agent, then Tab to send."),
+            Child,label("Choose a destination. Inserting never starts an agent or saves profile defaults automatically."),
             Child,HGroup,MUIA_Group_Spacing,6,Child,button("New",PL_NEW),Child,button("Duplicate",PL_DUPLICATE),
             Child,button("Remove",PL_REMOVE),Child,button("Reset selected",PL_RESET),
             Child,button("Restore missing defaults",PL_RESTORE),Child,button("Up",PL_UP),Child,button("Down",PL_DOWN),Child,HVSpace,End,
@@ -96,8 +106,9 @@ static void prompts_open(void)
             Child,VGroup,MUIA_Weight,68,Child,HGroup,Child,label("Title"),Child,prompts_title=entry(96),
             Child,label("Enabled"),Child,prompts_enabled=cycle(yesno),End,
             Child,editor(&prompts_body,0),End,End,
-            Child,prompts_note=label(""),
-            Child,label("Native API tools cannot run Git, browse, push or dispatch subagents. Templates explain these limits."),
+            Child,HGroup,Child,label("Destination"),Child,prompts_destination=cycle(prompt_destinations),End,
+            Child,prompts_destination_note=label(""),Child,prompts_note=label(""),
+            Child,label("Profile instructions open an editable draft. Save persists; Use lasts until reboot; Cancel discards."),
             Child,HGroup,MUIA_Group_Spacing,6,Child,button("Save",PL_SAVE),Child,button("Use",PL_USE),
             Child,button("Insert + Use",PL_INSERT),Child,button("Cancel",PL_CANCEL),Child,HVSpace,End,End,End;
         if(!prompts_window)goto fail;
@@ -108,6 +119,7 @@ static void prompts_open(void)
         notify(prompts_window,MUIA_Window_CloseRequest,TRUE,PL_CANCEL);
         notify(prompts_window,MUIA_Window_InputEvent,(ULONG)"-repeat esc",PL_CANCEL);
     }
+    set(prompts_destination,MUIA_Cycle_Active,0);set(prompts_destination_note,MUIA_Text_Contents,prompts_target_text);
     prompts_refresh(0);set(prompts_window,MUIA_Window_CloseRequest,FALSE);
     set(prompts_window,MUIA_Window_Open,TRUE);set(prompts_window,MUIA_Window_Activate,TRUE);return;
 fail:cJSON_Delete(stored);cJSON_Delete(prompts_defaults);prompts_defaults=NULL;
@@ -158,6 +170,34 @@ static void prompts_event(ULONG id)
     case PL_SAVE:case PL_USE:
         if(prompts_save(id==PL_SAVE)){prompts_close();message(id==PL_SAVE?"Prompt library saved.":"Prompt library in use until reboot.");}return;
     case PL_INSERT:
+        if(value(prompts_destination,MUIA_Cycle_Active)==1) {
+            int target;char text[1024];const char *body=p?prompt_string(p,"body"):"";
+            if(!p || cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(p,"enabled"))) {
+                set(prompts_note,MUIA_Text_Contents,"Select an enabled prompt.");return;
+            }
+            if(value(profile_window,MUIA_Window_Open)) {
+                set(prompts_note,MUIA_Text_Contents,"Finish or cancel the open profile draft first.");return;
+            }
+            if(!profiles_load(&profile_draft) || (target=profile_find(&profile_draft,prompts_profile_id))<0 ||
+               (profile_draft.items[target].kind!=0 && !profile_is_relay(profile_draft.items[target].kind))) {
+                set(prompts_note,MUIA_Text_Contents,"Choose an API or host profile in the launcher, then reopen Prompts.");return;
+            }
+            if(strlen(profile_draft.items[target].instructions)+strlen(body)+2>sizeof(text)) {
+                set(prompts_note,MUIA_Text_Contents,"Profile instructions allow 1023 bytes. Shorten this prompt or use the task composer.");return;
+            }
+            snprintf(text,sizeof(text),"%s%s%s",profile_draft.items[target].instructions,
+                *profile_draft.items[target].instructions?"\n":"",body);
+            if(!prompts_save(0))return;
+            prompts_close();profile_open();
+            target=profile_find(&profile_draft,prompts_profile_id);
+            if(target<0 || !value(profile_window,MUIA_Window_Open))return;
+            profile_refresh(target);set(profile_instructions_editor,MUIA_TextEditor_Contents,text);
+            set(profile_tabs,MUIA_Group_ActivePage,4);
+            set(profile_info,MUIA_Text_Contents,"Prompt appended to this profile draft. Choose Save, Use or Cancel.");return;
+        }
+        if(strcmp(current,prompts_task)) {
+            set(prompts_note,MUIA_Text_Contents,"The selected task changed. Reopen Prompts to choose its destination.");return;
+        }
         if(p && !cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(p,"enabled"))) {
             char *old=(char *)DoMethod(prompt,MUIM_TextEditor_ExportText);const char *body=prompt_string(p,"body");
             if(old && strlen(old)+strlen(body)+2<=8192 && !busy(current) && prompt_loaded) {

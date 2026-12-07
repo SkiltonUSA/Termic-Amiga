@@ -125,3 +125,23 @@ resets the draft and still requires Save or Use. An invalid saved map falls back
 to defaults with a status message. The table above describes defaults.
 Workbench menu keys, code-editor bindings, Escape and empty-prompt symbols are
 fixed. Image paste, reasoning adjustment and subagent switching remain unavailable.
+
+## Explicit destinations and profile defaults
+
+In the development update, Prompts > Destination offers Task composer or
+Profile instructions and identifies the target before insertion. The selected
+task/profile is captured when opening the window; changing tasks requires
+reopening before task insertion. An open profile draft is never overwritten.
+
+Profile insertion opens an editable profile draft without starting an agent.
+Save persists, Use applies until reboot, and Cancel discards that draft.
+Instructions are limited to 1023 bytes and apply to API/host turns, including
+resumed conversations. The current task takes precedence. Longer prompts belong
+in the task composer. Tiny and native script profiles do not consume the field.
+The prompt library itself retains its existing Insert + Use behavior until reboot.
+
+Agents > General > Apply preset offers Review (read only, 8 calls, Low),
+Balanced coding (16 calls, Medium) and Deep coding (32 calls, High). All enable
+resume and preserve model/credentials. API profiles retain Default effort;
+provider model/account limits still apply. Duplicate creates a named reusable
+profile. Presets modify the draft until Save or Use is chosen.

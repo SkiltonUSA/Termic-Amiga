@@ -59,5 +59,21 @@ int main(void)
     assert(flow_save(&f,"queue.json") && flow_load(&g,"queue.json") && g.parallel==2 && g.paused);
     assert(save_text("queue.json","{\"version\":1,\"parallel\":5,\"items\":[]}",65536));assert(!flow_load(&g,"queue.json"));
     assert(save_text("queue.json","{\"version\":1,\"items\":[]}",65536));assert(flow_load(&g,"queue.json") && g.parallel==1);
+    memset(&f,0,sizeof(f));f.parallel=3;
+    assert(flow_add(&f,"DH0:Race/a",0) && flow_add(&f,"DH0:Race/b",0) && flow_add(&f,"DH0:Race/c",0));
+    f.items[0].race=f.items[1].race=f.items[2].race=flow_race_id(&f);
+    f.items[0].state=f.items[1].state=FLOW_RUNNING;
+    flow_finish(&f,"DH0:Race/a",0);
+    assert(f.items[0].state==FLOW_COMPLETE && f.items[1].state==FLOW_RUNNING && f.items[1].stop_requested);
+    assert(f.items[2].state==FLOW_CANCELLED && !f.paused);
+    assert(flow_save(&f,"queue.json") && flow_load(&g,"queue.json"));
+    assert(g.items[1].stop_requested && g.items[1].state==FLOW_RUNNING && g.paused);
+    flow_finish(&f,"DH0:Race/b",0);assert(f.items[1].state==FLOW_CANCELLED);
+    assert(flow_race_id(&f)==2);
+    memset(&f,0,sizeof(f));f.parallel=2;
+    assert(flow_add(&f,"DH0:Race/a",0) && flow_add(&f,"DH0:Race/b",0));
+    f.items[0].race=f.items[1].race=1;f.items[0].state=FLOW_RUNNING;
+    flow_finish(&f,"DH0:Race/a",20);assert(!f.paused && flow_next(&f)==1);
+    f.items[1].state=FLOW_RUNNING;flow_finish(&f,"DH0:Race/b",20);assert(f.paused);
     puts("Queue persistence, ordering, interruption and board state passed.");return 0;
 }

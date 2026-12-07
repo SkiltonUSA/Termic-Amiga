@@ -1,5 +1,4 @@
-/* Opt-in acceptance helper. Window identity uses ScreenTitle because the
- * custom main window intentionally has no native title. */
+/* Opt-in acceptance helper for native window geometry, focus and zoom. */
 #include <intuition/intuition.h>
 #include <intuition/screens.h>
 #include <proto/exec.h>
@@ -60,6 +59,8 @@ int main(int argc, char **argv)
         WindowToFront(w);
         ActivateWindow(w);
     }
+    if (w && argc >= 2 && !strcmp(argv[1], "zoom"))
+        ZipWindow(w);
     UnlockPubScreen(NULL, s);
     CloseLibrary(LayersBase);
     CloseLibrary((struct Library *)IntuitionBase);

@@ -46,6 +46,91 @@ The **Codex on Mac** profile uses the [Mac relay](codex-relay.md) and ChatGPT
 sign-in. Its key, CLI arguments, token limit and usage controls are disabled;
 model, file access, tool-call limit and session resumption apply.
 
+### Reasoning effort
+
+General places an **Effort** dropdown below Model for Codex and Claude proxy
+profiles. Default preserves the provider default. Codex offers Low, Medium,
+High, Extra high, Maximum and Ultra high, sent as `low`, `medium`, `high`,
+`xhigh`, `max` and `ultra`. The proxy checks the selected model's advertised
+capabilities before starting its turn and explains unsupported selections.
+Claude offers the same list through Maximum; its CLI has no Ultra effort.
+Claude model or account limits can cap the request, so the activity log labels
+it as requested effort. See [Claude model configuration](https://code.claude.com/docs/en/model-config).
+
+Effort is saved independently per profile. Save persists it, Use applies it
+until reboot and Cancel discards the draft. Changes apply to the next run,
+including a resumed conversation, rather than changing an active turn.
+Selecting Default clears a previous override on resume. Existing registries
+without this setting load as Default. Higher effort can increase latency and
+usage; it does not grant additional tools, permissions or subagents.
+
+Tiny, Cursor, direct API and native command profiles show a disabled Default.
+Use the matching updated Amiga worker and Mac/Windows proxy: explicit effort
+requires the proxy's effort capability acknowledgement. Older proxies fail
+with an update message instead of silently ignoring the selection.
+
+### Native lifecycle scripts and session forks
+
+Launch / Sessions provides optional **Before agent script** and **After agent
+script** paths for API/Codex/Claude/Cursor profiles. These are explicit task-relative
+ARexx (`.rexx`/`.rx`) or bundled MicroPython (`.py`) scripts, executed on the Amiga.
+They are inactive for read-only, Tiny and native command/script profiles. Blank
+paths disable them. They are not provider-host shell hooks and do not receive
+host credentials. Their output appears in task activity.
+
+The after-script must exist before starting the agent. A failed before-script
+prevents the agent from starting. The after-script runs after success or failure,
+but Stop skips it. An after-script failure turns a successful task into a failure;
+it never hides an earlier agent failure. Its original contents are captured
+before the turn; if the agent or another program changes that script, Termic
+refuses to execute the replacement. Scripts have ordinary AmigaDOS permissions,
+so enable hooks only for scripts you intend to run in each Workspace using the
+profile. A Tiny handoff runs the selected host profile's hooks; Tiny's own profile never runs them. Read-only presets retain the configured paths but do not run them.
+
+**Fork when resuming** is available for Codex and Claude. With Resume enabled
+and a saved session, the proxy creates a new conversation from that session,
+leaving the original conversation intact. The new ID becomes this task/profile's
+saved session. With no saved session, the run starts a fresh conversation. With
+Resume off, each run starts fresh. Existing New conversation clears the task's
+selected session reference, not the provider's stored history. Fork requires an
+updated proxy handshake and is refused by unsupported providers.
+
+### Selected task images
+
+Use **View > Task image attachments...** to add or remove PNG/JPEG files.
+Termic copies up to two images into the selected task's `.attachments` drawer;
+originals are unchanged. Each image must be at most 512 KiB, 4096 pixels per side
+and 4,194,304 pixels in total. The list is saved in `.agent-images.json`. Copies
+are sent on every turn until removed, including resumed/forked conversations.
+Images are task-specific and are not silently copied to new or broadcast tasks.
+
+Only Codex and Claude relay profiles accept images. Codex must advertise image
+input for the selected model; unsupported models/providers stop before a turn.
+The proxy downloads only the explicitly selected copies through the reserved
+gateway, verifies size, CRC32 and format, and removes its temporary copies after
+the turn. These are user project attachments, never packaged screenshots or
+release assets. An active task's attachments cannot be changed through the UI.
+A model's answer is still subject to its image interpretation limits.
+
+### Read-only second opinions
+
+**Launch / Sessions > Read-only second opinion** enables `consult_agent` for
+Codex or Claude. It starts a separate turn using the same provider/model and
+requested effort. The parent supplies a question (up to 2048 UTF-8 bytes) and
+context (up to 8192 bytes). The child receives only that text: no Workspace,
+file tools, images, commands, MCP servers or recursive delegation. The parent
+receives its answer and remains responsible for any changes. Activity labels
+these requests as read-only second opinions.
+
+At most two consultations are allowed per parent turn; each also consumes one
+of the profile's relay calls. Each has a three-minute timeout and an 8 KiB answer
+limit. Stop/connection failure cancels the child. Codex child conversations are
+archived; Claude children do not persist sessions. There is no independent
+child editing or subagent terminal to switch to. Start a new Codex conversation
+after enabling advice for an older conversation, since Codex retains that
+conversation's original tool catalog. Advice is off by default, including for
+older saved profiles. It also requires the matching proxy capability handshake.
+
 Native CLI and script profiles run a configured Amiga executable in the task drawer.
 Default arguments are always passed. YOLO arguments are appended only when
 selected in the launcher. Resume arguments apply after a successful launch of
@@ -126,8 +211,10 @@ and releases between requests once Termic workers are idle. Use
 `--reservation-file /private/path/connector.json` to reuse a known recovery
 file for one connector instance; do not share it across running clients. See
 [bridge connection and recovery](ai-proxy.md#bridge-connection).
-Configure the command in the client's MCP settings. Desktop Termic peer discovery,
-pairing codes, peer_call and automatic Claude/Codex registration are not ported.
+Configure the command in the client's MCP settings. The candidate's Pi gateway
+supports [OAuth pairing and native client management](mcp-pairing.md).
+Desktop LAN discovery, peer_call and automatic Claude/Codex registration are
+not ported.
 
 | Routine | Amiga behavior |
 | --- | --- |
@@ -165,18 +252,36 @@ and [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/b
 
 ## CLI, ARexx and MicroPython
 
-The persistent panel below Files offers three command modes. CLI runs the
-entered AmigaDOS command without switching the centre tab. Files and CLI
-start with roughly half the sidebar each, with a draggable divider. The
-sidebar shows job output for the selected workspace; Build / CLI retains
-the larger log view. Shift F3 focuses command entry, Return executes, and
-the play/stop icons have tooltips.
-Click the output and use Right-Amiga+A then Right-Amiga+C to select and copy
-the log through the native Edit menu.
-ARexx prefixes the entered script path/arguments with `SYS:Rexxc/RX`.
-MicroPython prefixes them with `Termic:Tools/MicroPython/micropython`.
-All run in the selected workspace and capture output. For interactive input,
-open the Amiga CLI profile and run the interpreter in that separate console.
+The candidate embedded CLI uses persistent AmigaDOS Shell sessions, one per
+workspace (up to eight). Variables, current directory and output survive task
+switches. Click the black console and type, or submit a line from the separate
+field. Arrow keys/history and backspace edit cooked Shell input; raw programs
+receive keys directly. Stop/Ctrl-C interrupts the session cooperatively.
+EndCLI closes it; Termic waits for outstanding console ownership on shutdown.
+Build/agent output remains in the Activity and Build / CLI views.
+
+The mode picker provides CLI, ARexx, MicroPython, Pi Python 3 and Pi Linux.
+ARexx prefixes script arguments with RX and requires RexxMast. MicroPython is
+**bundled with Termic**, including its licence and provenance under
+`Program/Tools/MicroPython`; an empty field opens its REPL. Raw interactive
+programs receive field input unchanged, so entering Python expressions does
+not start another interpreter.
+
+Pi Python 3 is optional full CPython on the Raspberry Pi. The picker checks
+for a mounted `PI0:` device and `C:Pi`; unavailable modes disable Execute and
+explain the requirement. Selecting the mode again rechecks. The picmd service
+must also be running and is verified by C:Pi on connection; mounted does not
+mean connected. No Pi runtime, driver replacement, package installation or
+project copying happens implicitly. Linux uses Pi paths. Native MicroPython
+continues to work offline without the Pi.
+
+The terminal has bounded 128-row scrollback and follows pane/window resizing.
+Existing rows are clipped on width reduction, rather than reflowed. Amiga
+window-bounds/resize events propagate through picmd to the Pi PTY. Ctrl-D leaves
+the Python REPL; `exit` leaves Pi Linux. This is not a complete xterm emulator.
+The candidate transport passed real Shell, MicroPython and Pi Python tests;
+MUI acceptance and production installation are tracked in
+[implementation status](implementation-status.md).
 
 Add CLI creates a `C:NewShell` profile. Add ARexx and Add MicroPython create
 profiles with `Termic:Examples/hello.rexx` and `Termic:Examples/hello.py`
@@ -213,7 +318,8 @@ ARexx command reference: [AmigaOS ARexx utilities](https://wiki.amigaos.net/wiki
 ## Claude, Cursor and the desktop proxy
 
 Add Claude and Add Cursor create kinds 6 and 7. Model, file access, relay-call
-limits and resume settings apply as for Codex. Credentials stay on the host.
+limits and resume settings apply as for Codex. Effort is available for Claude;
+Cursor keeps Default. Credentials stay on the host.
 The bundled [AI Proxy app](ai-proxy.md) supports macOS and Windows 11; native
 profile labels retain "on Mac" for compatibility. Provider tools are restricted
 to the shared native file, build, execution and hardware-query interface.
@@ -227,4 +333,26 @@ defaults to Tiny and `task_send` accepts Tiny or a direct API profile. Tiny
 executes locally with no API key or relay. Its local assistant supports guide
 lookup, read-only project files and persistent context. Explicit `/handoff`
 commands send the request and recent context to a configured host profile.
-Tiny cannot edit or build project code. See [offline Tiny setup and limits](tiny.md).
+Tiny supports explicit small /edit operations with writable access; main coding and builds use the selected host profile. See [offline Tiny setup and limits](tiny.md).
+
+## Profile presets, instructions and prompt destinations
+
+General > Apply preset changes only the current draft. Review selects read-only,
+8 tool calls and Low effort; Balanced coding selects writable access, 16 calls
+and Medium; Deep coding selects writable access, 32 calls and High. All enable
+resume. API profiles retain Default effort; Codex/Claude still validate effective
+model support. Model, identity, instructions and credentials are preserved.
+Use Duplicate for a named reusable profile. Tiny and scripts reject these presets.
+
+Save persists the draft, Use writes a temporary ENV override until reboot, and
+Cancel discards changes. Instructions holds up to 1023 bytes of profile defaults,
+included with each API/host turn, including resumed conversations. The current
+user task takes precedence. These defaults do not change tool permissions.
+Older registries load with empty instructions; Tiny/scripts do not use the field.
+
+Prompts now explicitly targets the Task composer or Profile instructions. The
+window identifies the task and profile captured when opened. Task insertion
+refuses if the selected task changed. Profile insertion opens an editable draft
+for Save, Use or Cancel and refuses to overwrite an already-open profile draft.
+It appends, never sends automatically, and refuses text exceeding the profile
+limit. The existing Insert + Use action also uses the prompt library until reboot.

@@ -252,7 +252,7 @@ static int run_tiny(const struct AgentProfile *profile)
     char question[74],*task=read_task_prompt(),*answer;
     char *entry;LONG result=20;int local;
     if(cancel_requested())goto done;
-    local=tiny_local(task);if(local){result=local>0?0:20;goto done;}
+    local=tiny_local_access(task,profile->readonly);if(local){result=local>0?0:20;goto done;}
     if(strcmp(profile->model,"tiny-2.1")) {
         puts("Tiny supports model tiny-2.1. Choose it in Agents settings.");goto done;
     }
@@ -428,7 +428,7 @@ static void collect_sources(const char *dir, const char *prefix, char *out, unsi
             else if (f->fib_DirEntryType == ST_FILE && project_source_allowed(rel))
             {
                 n = strlen(rel);
-                if (*used + n + 2 < 16384)
+                if (*used + n + 2 < 32768)
                 {
                     strcpy(out + *used, rel);
                     *used += n;
@@ -443,12 +443,14 @@ static void collect_sources(const char *dir, const char *prefix, char *out, unsi
 }
 char *list_project_sources(void)
 {
-    char *out = calloc(1, 16384);
+    char *out = calloc(1, 32768);
     unsigned n = 0;
     if (out)
         collect_sources("", "", out, &n, 0);
     return out;
 }
+#include "agent_lifecycle.h"
+#include "agent_images.h"
 static int run_profile(void)
 {
     struct AgentProfiles *r=calloc(1,sizeof(*r));
@@ -458,9 +460,11 @@ static int run_profile(void)
         puts("Agent profile missing or invalid."); free(r); return 20;
     }
     p=&r->items[i];
-    if(p->kind==0) { free(r); return run_agent(); }
+    {cJSON *images=attachments_load("");int supported=images && (!cJSON_GetArraySize(images) || p->kind==5 || p->kind==6);
+     cJSON_Delete(images);if(!supported){puts("Invalid/unsupported task images. Choose Codex or Claude, or remove the attachments.");free(r);return 20;}}
+    if(p->kind==0) {rc=agent_lifecycle(p,run_agent);free(r);return rc;}
     if(p->kind==PROFILE_TINY) {rc=run_tiny(p);free(r);return rc;}
-    if(profile_is_relay(p->kind)) { free(r); return run_relay(); }
+    if(profile_is_relay(p->kind)) {rc=agent_lifecycle(p,run_relay);free(r);return rc;}
     if ((p->kind == 3 || p->kind == 4) && !*p->args) {
         puts("Enter a script path and arguments in Launch / Sessions. Use a CLI for interactive input.");
         free(r);return 20;
@@ -485,6 +489,7 @@ static int run_profile(void)
 done: free(mode);free(previous);free(r);return rc;
 }
 #include "install_layout.h"
+#include "pi_jobs.h"
 int main(int argc, char **argv)
 {
     BPTR lock, old;
@@ -509,14 +514,14 @@ int main(int argc, char **argv)
     else if (argc > 2)
     {
         puts("Usage: TermicAgent "
-             "--agent|--message|--build|--run|--probe|--status|--diff|--init|--commit|--shell|--rexx|--python|--instructions|--branches|--branch|--checkout|--host-git [--project "
+             "--agent|--message|--build|--run|--probe|--status|--diff|--init|--commit|--shell|--rexx|--python|--instructions|--branches|--branch|--checkout|--host-git|--pi-job [--project "
              "drawer]");
         return 20;
     }
     if (strcmp(action, "--agent") && strcmp(action,"--message") && strcmp(action, "--build") && strcmp(action, "--run") &&
         strcmp(action, "--probe") && strcmp(action, "--status") && strcmp(action, "--diff") &&
         strcmp(action, "--init") && strcmp(action, "--commit") && strcmp(action, "--shell") &&
-        strcmp(action, "--rexx") && strcmp(action, "--python") && strcmp(action,"--instructions") && strcmp(action,"--host-git") &&
+        strcmp(action, "--rexx") && strcmp(action, "--python") && strcmp(action,"--instructions") && strcmp(action,"--host-git") && strcmp(action,"--pi-job") &&
         strcmp(action,"--branches") && strcmp(action,"--branch") && strcmp(action,"--checkout"))
         return 20;
     lock = Lock((STRPTR)path, ACCESS_READ);
@@ -581,7 +586,8 @@ int main(int argc, char **argv)
         printf("Verified HTTPS probe: HTTP %d (401 expected without a key).\n", status);
         result = status == 401 ? 0 : 20;
     }
-    else if(!strcmp(action,"--host-git"))result=run_git_relay();
+    else if(!strcmp(action,"--host-git"))result=run_pi_job(".host-git-request",1);
+    else if(!strcmp(action,"--pi-job"))result=run_pi_job(".pi-request",0);
     else if (!strcmp(action, "--build"))
         result = build_project() ? 0 : 20;
     else if (!strcmp(action, "--run"))
@@ -608,94 +614,7 @@ int main(int argc, char **argv)
         }
         free(command);
     }
-    else if(!strcmp(action,"--branches"))result=run_command("Termic:Tools/amiga-git/git branch -a");
-    else if(!strcmp(action,"--branch") || !strcmp(action,"--checkout")) {
-        char *branch=read_text("branch.txt",80),cmd[256];int valid=branch && *branch;
-        const char *p=branch;
-        if(valid && (!isalnum((unsigned char)*branch) || strstr(branch,"..") || strstr(branch,"//") || strstr(branch,"/.")))valid=0;
-        while(valid && *p) {if(!isalnum((unsigned char)*p) && !strchr("_-/.",*p))valid=0;p++;}
-        if(valid && (branch[strlen(branch)-1]=='/' || branch[strlen(branch)-1]=='.' || strstr(branch,".lock")))valid=0;
-        if(valid) {
-            snprintf(cmd,sizeof(cmd),"Termic:Tools/amiga-git/git checkout %s%s",!strcmp(action,"--branch")?"-b ":"",branch);
-            result=run_command(cmd);
-        }else puts("Invalid branch name. Use letters, digits, _, -, / and single dots.");
-        free(branch);
-    }
-    else if (!strcmp(action, "--status"))
-        result = run_command("Termic:Tools/amiga-git/git status");
-    else if (!strcmp(action, "--diff"))
-        result = run_command("Termic:Tools/amiga-git/git diff");
-    else if (!strcmp(action, "--init"))
-    {
-        char root[384], cmd[512];
-        BPTR here = Lock((STRPTR) "", ACCESS_READ);
-        if (here)
-        {
-            if (NameFromLock(here, (STRPTR)root, sizeof(root)))
-            {
-                snprintf(cmd, sizeof(cmd), "Termic:Tools/amiga-git/git init \"%s\"", root);
-                result = run_command(cmd);
-            }
-            UnLock(here);
-        }
-        if (!result)
-        {
-            FILE *existing = fopen(".gitignore", "rb");
-            if (existing)
-                fclose(existing);
-            else if (!save_text(".gitignore", TERMIC_WORKSPACE_IGNORE, 2048))
-                result = 20;
-        }
-    }
-    else if (!strcmp(action, "--commit"))
-    {
-        char *names = list_project_sources(), *name, *next, *msg = read_text("commit.txt", 256);
-        char cmd[512];
-        int valid = msg && *msg;
-        if (valid)
-            for (name = msg; *name; ++name)
-                if (!isalnum((unsigned char)*name) && !strchr(" .,:/()_-", *name))
-                {
-                    valid = 0;
-                    break;
-                }
-        if (!valid)
-            puts("Use letters, numbers, spaces and . , : / ( ) _ - in the commit message.");
-        else if (names)
-        {
-            result = 0;
-            for (name = names; *name && !result; name = next)
-            {
-                next = strchr(name, '\n');
-                if (!next)
-                    break;
-                *next++ = 0;
-                sprintf(cmd, "Termic:Tools/amiga-git/git add \"%s\"", name);
-                result = run_command(cmd);
-                if (cancel_requested())
-                {
-                    result = 20;
-                    break;
-                }
-            }
-            if (!result)
-            {
-                FILE *ignore = fopen(".gitignore", "rb");
-                if (ignore)
-                {
-                    fclose(ignore);
-                    result = run_command("Termic:Tools/amiga-git/git add .gitignore");
-                }
-            }
-            if (!result)
-            {
-                sprintf(cmd, "Termic:Tools/amiga-git/git commit -m \"%s\"", msg);
-                result = run_command(cmd);
-            }
-        }
-        free(names);
-        free(msg);
-    }
+    else if(pi_git_action(action))result=run_pi_git_action(action);
     if (cancel_requested()) result = 20;
     if(message_id && !message_result_write("",message_id,result)) {puts("Cannot save message receipt.");result=20;}
     set_task_prompt(NULL);profile_select_override(NULL);free(pending);

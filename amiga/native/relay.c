@@ -35,6 +35,25 @@ int relay_message(struct RelayState *s,const char *json,char **reply)
         cJSON_Delete(m);return -1;
     }
     s->reply_slot=slot?slot->valueint:-1;
+    if(s->advice_required && !s->advice_ready && strcmp(kind,"done")) {
+        if(!strcmp(kind,"ping") && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m,"advice_control")))s->advice_ready=1;
+        else {s->append("Second opinions require an updated Mac/Windows AI Proxy.\n");cJSON_Delete(m);return -1;}
+    }
+    if(s->images_required && !s->images_ready && strcmp(kind,"done")) {
+        if(!strcmp(kind,"ping") && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m,"image_control")))s->images_ready=1;
+        else {s->append("Images require an updated Mac/Windows AI Proxy.\n");cJSON_Delete(m);return -1;}
+    }
+    if(s->session_required && !s->session_ready && strcmp(kind,"done")) {
+        if(!strcmp(kind,"ping") && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m,"session_control")))s->session_ready=1;
+        else {s->append("Session fork requires an updated Mac/Windows AI Proxy.\n");cJSON_Delete(m);return -1;}
+    }
+    if(s->effort_required && !s->effort_ready && strcmp(kind,"done")) {
+        if(!strcmp(kind,"ping") && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m,"effort_control")))s->effort_ready=1;
+        else {
+            s->append("Effort requires an updated Mac/Windows AI Proxy. No model work accepted.\n");
+            cJSON_Delete(m);return -1;
+        }
+    }
     if(!strcmp(kind,"ping")) {}
     else if(!strcmp(kind,"text")) {
         text=field(m,"text");
@@ -80,6 +99,8 @@ int relay_message(struct RelayState *s,const char *json,char **reply)
 #define TERMIC_RELAY_ROOT "Termic:Relay"
 #endif
 #define RELAY TERMIC_RELAY_ROOT "/"
+#include "agent_images.h"
+#include "relay_capacity.h"
 /* This target's C runtime fails fopen(a/r+) on the tested filesystem.
  * Use bounded backup-and-replace writes and close after each message so the
  * GUI can read progress. A full/unreadable transcript is never truncated. */
@@ -118,30 +139,57 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
     struct AgentProfiles *registry=calloc(1,sizeof(*registry));
     struct AgentProfile *p;struct RelayState s;
     struct MsgPort port;struct DateStamp stamp;BPTR l;
-    char in[128],out[128],stopped[128],*task=NULL,*json=NULL,*previous=NULL;
-    cJSON *request=NULL,*guides=NULL;int selected,i,owned=0,idle=0,total=0,done=0;
+    char in[128],out[128],stopped[128],request_path[128]="",port_name[40],workspace[384],*task=NULL,*json=NULL,*previous=NULL;
+    int capacity,slot,published=0;
+    cJSON *request=NULL,*guides=NULL,*images=NULL,*image_files=NULL;int selected,i,owned=0,idle=0,total=0,done=0;
     memset(&s,0,sizeof(s));s.result=20;
     if(!registry)goto end;
     if(host_git) {
         p=&registry->items[0];strcpy(p->id,"host-git");p->kind=5;p->readonly=1;p->steps=129;
     } else {
         if(!profiles_load(registry) || (selected=profile_id?profile_find(registry,profile_id):profile_selected(registry))<0) {puts("Cannot load Mac relay profile.");goto end;}
-        p=&registry->items[selected];if(!profile_is_relay(p->kind)) {puts("Select a Mac agent profile.");goto end;}
+        p=&registry->items[selected];if(!profile_workspace_model(p) || !profile_is_relay(p->kind)) {puts("Select a valid Mac agent profile and task model.");goto end;}
     }
     if(handoff_task && strlen(handoff_task)<=8192) {task=malloc(strlen(handoff_task)+1);if(task)strcpy(task,handoff_task);}
     else if(!handoff_task)task=host_git?read_text(".host-git-request",8192):read_task_prompt();
     if(!task || !*task) {puts("Enter task instructions first.");goto end;}
-    memset(&port,0,sizeof(port));port.mp_Node.ln_Name="TermicCodexRelay";
+    image_files=attachments_load("");
+    if(!image_files || !(images=attachments_request("",image_files))) {puts("Task images are unreadable or invalid.");goto end;}
+    if(cJSON_GetArraySize(images) && p->kind!=5 && p->kind!=6){puts("Task images require Codex or Claude. Remove them or choose a supported agent.");goto end;}
+    capacity=relay_capacity();
+    memset(&port,0,sizeof(port));port.mp_Node.ln_Name=port_name;
     port.mp_Node.ln_Type=NT_MSGPORT;port.mp_Flags=PA_IGNORE;port.mp_SigTask=FindTask(NULL);
-    Forbid();if(!FindPort((STRPTR)"TermicCodexRelay")) {AddPort(&port);owned=1;}Permit();
+    Forbid();
+    if(capacity>1) {
+        int active=0;
+        for(slot=0;slot<4;slot++){sprintf(port_name,"TermicHostSlot.%d",slot);if(FindPort((STRPTR)port_name))active++;}
+        if(active<capacity && !FindPort((STRPTR)"TermicCodexRelay"))for(slot=0;slot<capacity;slot++) {
+            sprintf(port_name,"TermicHostSlot.%d",slot);
+            if(!FindPort((STRPTR)port_name)){AddPort(&port);owned=1;break;}
+        }
+    } else {
+        int active=0;
+        for(slot=0;slot<4;slot++){sprintf(port_name,"TermicHostSlot.%d",slot);if(FindPort((STRPTR)port_name))active=1;}
+        strcpy(port_name,"TermicCodexRelay");
+        if(!active && !FindPort((STRPTR)port_name)){AddPort(&port);owned=1;}
+    }
+    Permit();
     if(!owned) {puts("Another Mac relay task is running. Wait or stop it first.");goto end;}
     l=Lock((STRPTR)TERMIC_RELAY_ROOT,ACCESS_READ);
     if(!l)l=CreateDir((STRPTR)TERMIC_RELAY_ROOT);
     if(!l) {puts("Cannot create Termic:Relay drawer.");goto end;}UnLock(l);
     DateStamp(&stamp);
-    sprintf(s.id,"%08lx-%08lx-%04lx",(unsigned long)stamp.ds_Days,
-        (unsigned long)(stamp.ds_Minute*3000+stamp.ds_Tick),((unsigned long)FindTask(NULL))&0xffffUL);
+    sprintf(s.id,"%08lx-%08lx-%04lx",(unsigned long)FindTask(NULL),
+        (unsigned long)stamp.ds_Days*86400UL+(unsigned long)stamp.ds_Minute*60UL+stamp.ds_Tick/TICKS_PER_SECOND,
+        (unsigned long)(stamp.ds_Tick%TICKS_PER_SECOND));
     sprintf(in,RELAY "%s.in",s.id);sprintf(out,RELAY "%s.out",s.id);sprintf(stopped,RELAY "%s.stopped",s.id);
+    if(capacity>1)sprintf(request_path,RELAY "%s.req",s.id);
+    else strcpy(request_path,RELAY "request.json");
+    if(capacity>1 || cJSON_GetArraySize(images)) {
+        l=Lock((STRPTR)request_path,ACCESS_READ);
+        if(l){UnLock(l);puts("Relay ID already exists; keep the earlier receipt and retry later.");goto end;}
+        if(IoErr()!=ERROR_OBJECT_NOT_FOUND)goto end;
+    }
     profile_session(p,s.session);s.readonly=p->readonly;s.limit=p->steps;
     s.append=append_transcript;
     {char *heading=malloc(strlen(task)+80);int ok;
@@ -151,26 +199,43 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
 
     request=cJSON_CreateObject();guides=cJSON_CreateArray();
     if(!request || !guides) {puts("Not enough memory for relay request.");goto end;}
-    cJSON_AddNumberToObject(request,"protocol",host_git?2:p->kind==5?1:2);
+    cJSON_AddNumberToObject(request,"protocol",(capacity>1 || cJSON_GetArraySize(images))?3:host_git?2:p->kind==5?1:2);
+    if(capacity>1 || cJSON_GetArraySize(images)) {
+        l=Lock((STRPTR)"",ACCESS_READ);
+        if(!l)goto end;
+        i=NameFromLock(l,workspace,sizeof(workspace));UnLock(l);
+        if(!i)goto end;
+        cJSON_AddStringToObject(request,"workspace",workspace);
+        cJSON_AddStringToObject(request,"profile",p->id);
+    }
     cJSON_AddBoolToObject(request,"reply_slots",1);
     cJSON_AddStringToObject(request,"provider",host_git?"git":profile_provider(p->kind));
     cJSON_AddStringToObject(request,"id",s.id);
     cJSON_AddStringToObject(request,"prompt",task);
     cJSON_AddStringToObject(request,"model",p->model);
-    cJSON_AddStringToObject(request,"instructions",agent_instructions);
+    cJSON_AddStringToObject(request,"effort",profile_effort(p->effort));
+    s.effort_required=p->effort!=0;
+    s.advice_required=p->advice;cJSON_AddBoolToObject(request,"advice",p->advice);
+    {char *instructions=profile_instructions(p,agent_instructions);
+        if(!instructions)goto end;
+        cJSON_AddStringToObject(request,"instructions",instructions);free(instructions);}
     cJSON_AddBoolToObject(request,"readonly",p->readonly);
     cJSON_AddNumberToObject(request,"limit",p->steps);
     cJSON_AddItemToObject(request,"tools",cJSON_Parse(agent_tools_json));
     if(p->resume)previous=read_text(s.session,64);
     cJSON_AddStringToObject(request,"thread",thread_id(previous)?previous:"");
+    s.session_required=p->fork && thread_id(previous);
+    cJSON_AddBoolToObject(request,"fork_session",s.session_required);
     for(i=0;i<=2;i+=2)if(project_guidance_allowed(guidance_files[i])) {
         char *g=read_text(guidance_files[i],8192);
         if(g) {cJSON *item=cJSON_CreateObject();cJSON_AddStringToObject(item,"path",guidance_files[i]);
             cJSON_AddStringToObject(item,"text",g);cJSON_AddItemToArray(guides,item);free(g);}
     }
     cJSON_AddItemToObject(request,"guidance",guides);guides=NULL;
+    s.images_required=cJSON_GetArraySize(images)>0;cJSON_AddItemToObject(request,"images",images);images=NULL;
     json=cJSON_PrintUnformatted(request);
-    if(!json || strlen(json)>65536 || !publish(RELAY "request.json",json)) {puts("Cannot publish relay request.");goto end;}
+    if(!json || strlen(json)>65536 || !publish(request_path,json)) {puts("Cannot publish relay request.");goto end;}
+    published=1;
     puts("Waiting for the host agent. Open Termic AI Proxy on the Mac or PC.");
     fflush(stdout);
     while(!done && total++<18000) {
@@ -189,7 +254,7 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
             else sprintf(out,RELAY "%s.out",s.id);
             if(!publish(out,reply)) {free(reply);break;}
             free(reply);idle=0;done=result;
-        } else if(++idle>(s.seq?1200:600)) {
+        } else if(++idle>(s.seq?(s.images_required?3000:1200):600)) {
             puts("Mac relay timed out. Check the Mac relay and MCP bridge, then send again.");break;
         }
         if(!done)Delay(5);
@@ -198,13 +263,25 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
     if(!s.append(s.result==0?"\n[Mac relay completed]\n":"\n[Mac relay stopped or failed]\n"))s.result=20;
     DeleteFile((STRPTR)in);
 end:
-    if(owned) {DeleteFile((STRPTR)RELAY "request.json");RemPort(&port);}
-    cJSON_Delete(request);cJSON_Delete(guides);free(previous);free(task);free(json);free(registry);
+    if(owned) {if(published)DeleteFile((STRPTR)request_path);RemPort(&port);}
+    cJSON_Delete(request);cJSON_Delete(guides);cJSON_Delete(images);cJSON_Delete(image_files);free(previous);free(task);free(json);free(registry);
     return s.result;
 }
 int run_relay(void) {return run_relay_mode(0,NULL,NULL);}
 int run_git_relay(void) {return run_relay_mode(1,NULL,NULL);}
+#include "agent_lifecycle.h"
+struct HandoffTurn {const char *profile_id,*task;};
+static int handoff_turn(void *context)
+{struct HandoffTurn *turn=context;return run_relay_mode(0,turn->profile_id,turn->task);}
 int run_relay_handoff(const char *profile_id,const char *task)
-{if(!profile_id || !task)return 20;return run_relay_mode(0,profile_id,task);}
+{
+    struct AgentProfiles *profiles;struct HandoffTurn turn;int selected,result=20;
+    if(!profile_id || !task)return 20;profiles=calloc(1,sizeof(*profiles));if(!profiles)return 20;
+    if(profiles_load(profiles) && (selected=profile_find(profiles,profile_id))>=0 && profile_is_relay(profiles->items[selected].kind)) {
+        turn.profile_id=profile_id;turn.task=task;
+        result=agent_lifecycle_context(&profiles->items[selected],handoff_turn,&turn);
+    }
+    free(profiles);return result;
+}
 
 #endif

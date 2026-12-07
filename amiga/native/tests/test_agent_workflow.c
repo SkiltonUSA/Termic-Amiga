@@ -26,7 +26,7 @@ int main(int argc,char **argv)
  CHECK(MUIMasterBase && IntuitionBase && GfxBase && DiskfontBase);
  {struct TextAttr a={"helvetica.font",13,0,FPF_DISKFONT},b={"courier.font",13,0,FPF_DISKFONT};bodyfont=OpenDiskFont(&a);codefont=OpenDiskFont(&b);}
  app=ApplicationObject,MUIA_Application_Title,"Termic agent workflow acceptance",MUIA_Application_Base,"TERMICAICHECK",End;CHECK(app);
- win=WindowObject,WindowContents,VGroup,Child,list(&tasks),Child,status=label("Acceptance"),
+ win=WindowObject,WindowContents,VGroup,Child,list(&navigation),Child,status=label("Acceptance"),
   Child,projectname=entry(120),Child,editor(&prompt,0),Child,editor(&source,0),End,End;CHECK(win);
  DoMethod(app,OM_ADDMEMBER,win);
  CHECK(profiles_load(&profile_live));i=profile_find(&profile_live,"codex");CHECK(i>=0 && profile_live.items[i].kind==5 && !profile_live.items[i].readonly);
@@ -78,7 +78,7 @@ done:
   task_flow.paused=1;strcpy(current,task);cancel();strcpy(current,project);
   for(i=0;i<600 && any_jobs();i++){Delay(25);poll_jobs();}
  }
- if(app)MUI_DisposeObject(app);
+ navigation_clear();if(app)MUI_DisposeObject(app);navigation_free_class();
  if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
  if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);
  if(action_icon_class)__termic_mui_unclass(MUIMasterBase,action_icon_class);

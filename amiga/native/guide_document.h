@@ -10,7 +10,14 @@
 #define GUIDE_LINKS 64
 struct GuideNode {char id[64],title[128];char *body;};
 struct GuideDocument {char *storage;int count;struct GuideNode nodes[GUIDE_NODES];};
-struct GuideLink {char title[128];int target;};
+/* Logical TextEditor coordinates, unaffected by colour escapes or soft wrap. */
+struct GuideLink {char title[128];int target,line,column,length;};
+static int guide_link_at(const struct GuideLink *links,int count,int x,int y)
+{
+ int i;for(i=0;i<count;i++)if(y==links[i].line && x>=links[i].column &&
+   x-links[i].column<links[i].length)return i;
+ return -1;
+}
 static int guide_equal(const char *a,const char *b)
 {
  while(*a && *b && tolower((unsigned char)*a)==tolower((unsigned char)*b)){a++;b++;}
@@ -67,7 +74,7 @@ fail:guide_free(&next);return 0;
  * validated local link labels, restoring the readable body colour afterwards. */
 static char *guide_render_mode(const struct GuideDocument *doc,int node,struct GuideLink *links,int *count,int styled)
 {
- const char *p,*end;char *result,*out;int n=0;
+ const char *p,*end;char *result,*out;int n=0,line=0,column=0;
  *count=0;if(node<0 || node>=doc->count)return NULL;
  p=doc->nodes[node].body;result=malloc(strlen(p)+1+(styled?20*GUIDE_LINKS:0));if(!result)return NULL;out=result;
  while(*p) {
@@ -80,7 +87,9 @@ static char *guide_render_mode(const struct GuideDocument *doc,int node,struct G
     if(!guide_token(&s,title,sizeof(title)) || !guide_token(&s,kind,sizeof(kind)) ||
        !guide_equal(kind,"LINK") || !guide_token(&s,target,sizeof(target)) || (index=guide_find(doc,target))<0 || n==GUIDE_LINKS)goto fail;
     while(isspace((unsigned char)*s))s++;if(*s)goto fail;
-    strcpy(links[n].title,title);links[n++].target=index;
+    strcpy(links[n].title,title);links[n].target=index;
+    links[n].line=line;links[n].column=column;links[n].length=strlen(title);
+    column+=links[n].length;n++;
     if(styled){memcpy(out,"\033P[FFB86C]",10);out+=10;}
     size=strlen(title);memcpy(out,title,size);out+=size;
     if(styled){memcpy(out,"\033P[E6EDF3]",10);out+=10;}
@@ -90,7 +99,10 @@ static char *guide_render_mode(const struct GuideDocument *doc,int node,struct G
    p=end+1;
   } else {
    unsigned char c=(unsigned char)*p++;
-   if(c!='\r')*out++=(c<32 && c!='\n' && c!='\t') || c==127?'?':c;
+   if(c!='\r') {
+    *out++=(c<32 && c!='\n' && c!='\t') || c==127?'?':c;
+    if(c=='\n'){line++;column=0;}else column++;
+   }
   }
  }
  *out=0;*count=n;return result;

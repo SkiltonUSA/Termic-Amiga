@@ -132,8 +132,11 @@ class AsyncRelayTests(unittest.IsolatedAsyncioTestCase):
             async def start(self): pass
             async def rpc(self, method, params):
                 self.methods.append(method)
-                if method in ('thread/start', 'thread/resume'): return {'thread': {'id': 'abcdef-1234'}}
+                if method in ('thread/start', 'thread/resume'): return {'thread': {'id': 'abcdef-1234'}, 'model': 'fixture-model'}
+                if method == 'model/list': return {'data': [{'model': 'fixture-model', 'defaultReasoningEffort': 'medium',
+                    'supportedReasoningEfforts': [{'reasoningEffort': v} for v in ('low','medium','high','xhigh','max','ultra')]}]}
                 if method == 'turn/start':
+                    self.turn_params = params
                     await self.events.put({'id': 7, 'method': 'item/tool/call', 'params': {
                         'threadId': 'abcdef-1234', 'tool': 'list_sources', 'arguments': {}}})
                     return {'turn': {'id': 'turn-1'}}
@@ -145,20 +148,46 @@ class AsyncRelayTests(unittest.IsolatedAsyncioTestCase):
                 await self.events.put({'method': 'item/completed', 'params': {'threadId': 'abcdef-1234', 'turnId': 'turn-1', 'item': {'id': 'message-1', 'type': 'agentMessage', 'text': 'Fixture complete'}}})
                 await self.events.put({'method': 'turn/completed', 'params': {'turn': {'id': 'turn-1', 'status': 'completed'}}})
             async def close(self): self.closed = True
-        for resume in [False, True]:
+        for resume, effort in [(False,''),(True,''), *[(True,v) for v in ('low','medium','high','xhigh','max','ultra')]]:
             bridge = FakeBridge(); data = job()
+            data['effort'] = effort
             if resume: data['thread'] = 'abcdef-1234'
             instance = FakeCodex()
             with patch.object(relay, 'Codex', return_value=instance):
                 self.assertTrue(await relay.run_job(bridge, data, 'fixture', Path('/tmp'), Path('/tmp')))
             self.assertIn('thread/resume' if resume else 'thread/start', instance.methods)
             self.assertTrue(instance.closed)
+            self.assertEqual(instance.turn_params.get('effort'), effort or ('medium' if resume else None))
+            self.assertTrue(bridge.frames[0]['effort_control'])
             self.assertEqual([f['name'] for f in bridge.frames if f['kind'] == 'tool'], ['list_sources'])
             self.assertEqual(bridge.frames[-1]['status'], 'completed')
             self.assertTrue(instance.reply['result']['success'])
             text = ''.join(f.get('text','') for f in bridge.frames if f['kind']=='text')
             self.assertEqual(text.count('Fixture complete'), 1)
             self.assertNotIn('Wrong task', text)
+
+
+    async def test_unsupported_effort_explained_without_starting_turn(self):
+        class UnsupportedCodex:
+            def __init__(self): self.methods = []; self.closed = False
+            async def start(self): pass
+            async def rpc(self, method, params):
+                self.methods.append(method)
+                if method == 'thread/start':
+                    return {'thread': {'id': 'abcdef-1234'}, 'model': 'fixture-model'}
+                if method == 'model/list':
+                    return {'data': [{'model': 'fixture-model',
+                        'supportedReasoningEfforts': [{'reasoningEffort': 'high'}]}]}
+                raise AssertionError('Unsupported effort must not start a turn')
+            async def close(self): self.closed = True
+        bridge = FakeBridge(); data = job(); data['effort'] = 'ultra'
+        instance = UnsupportedCodex()
+        with patch.object(relay, 'Codex', return_value=instance):
+            self.assertFalse(await relay.run_job(bridge, data, 'fixture', Path('/tmp'), Path('/tmp')))
+        self.assertTrue(instance.closed)
+        self.assertNotIn('turn/start', instance.methods)
+        self.assertIn('does not advertise effort ultra', ''.join(f.get('text', '') for f in bridge.frames))
+        self.assertEqual(bridge.frames[-1]['status'], 'failed')
 
 
 class StreamingTests(unittest.IsolatedAsyncioTestCase):

@@ -1,0 +1,12 @@
+; Runs from a native interactive NewShell, never redirected worker input.
+Echo "Pi console over A314. Type exit to return to Workbench."
+If NOT EXISTS C:Pi
+  Execute TF4060:Portable_A314 QUIET
+EndIf
+If EXISTS C:Pi
+  C:Pi
+Else
+  Echo "Pi command unavailable. On TF4060 run Execute TF4060:Portable_A314 first."
+  Wait 5
+EndIf
+EndCLI

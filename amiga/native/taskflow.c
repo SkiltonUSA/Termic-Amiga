@@ -21,7 +21,7 @@ int flow_add(struct TaskFlow *f,const char *path,int build)
 {
     struct FlowItem *item;
     if(!valid_path(path) || f->count>=FLOW_MAX || flow_find(f,path)>=0)return 0;
-    item=&f->items[f->count++];strcpy(item->path,path);item->build=!!build;item->state=FLOW_QUEUED;return 1;
+    item=&f->items[f->count++];memset(item,0,sizeof(*item));strcpy(item->path,path);item->build=!!build;item->state=FLOW_QUEUED;return 1;
 }
 int flow_move(struct TaskFlow *f,int index,int direction)
 {
@@ -44,20 +44,37 @@ int flow_next(const struct TaskFlow *f)
     for(i=0;i<f->count;i++)if(f->items[i].state==FLOW_QUEUED)return i;
     return -1;
 }
+int flow_race_id(const struct TaskFlow *f)
+{
+    int i,max=0;for(i=0;i<f->count;i++)if(f->items[i].race>max)max=f->items[i].race;
+    return max<1000000000?max+1:0;
+}
 void flow_finish(struct TaskFlow *f,const char *path,int result)
 {
-    int i=flow_find(f,path);
-    if(i>=0 && f->items[i].state==FLOW_RUNNING) {
-        f->items[i].state=result?FLOW_ATTENTION:FLOW_COMPLETE;
-        if(result)f->paused=1;
+    int i=flow_find(f,path),n,remaining=0;struct FlowItem *item;
+    if(i<0 || f->items[i].state!=FLOW_RUNNING)return;
+    item=&f->items[i];
+    if(item->stop_requested){item->state=FLOW_CANCELLED;return;}
+    item->state=result?FLOW_ATTENTION:FLOW_COMPLETE;
+    if(!item->race){if(result)f->paused=1;return;}
+    for(n=0;n<f->count;n++)if(n!=i && f->items[n].race==item->race) {
+        struct FlowItem *other=&f->items[n];
+        if(!result) {
+            if(other->state==FLOW_QUEUED)other->state=FLOW_CANCELLED;
+            if(other->state==FLOW_RUNNING)other->stop_requested=1;
+        }
+        if(other->state==FLOW_QUEUED || other->state==FLOW_RUNNING || other->state==FLOW_COMPLETE)remaining=1;
     }
+    /* A failed contender must not prevent its siblings from finishing. */
+    if(result && !remaining)f->paused=1;
 }
 int flow_save(const struct TaskFlow *f,const char *path)
 {
-    cJSON *root=cJSON_CreateObject(),*items;char *text=NULL;int i,ok=0;
+    cJSON *root=cJSON_CreateObject(),*items;char *text=NULL;int i,ok=0,version=1;
     if(!root)return 0;
+    for(i=0;i<f->count;i++)if(f->items[i].race)version=2;
     items=cJSON_AddArrayToObject(root,"items");
-    if(!items || !cJSON_AddNumberToObject(root,"version",1) ||
+    if(!items || !cJSON_AddNumberToObject(root,"version",version) ||
        !cJSON_AddBoolToObject(root,"paused",f->paused) ||
        !cJSON_AddNumberToObject(root,"parallel",f->parallel>=1 && f->parallel<=4?f->parallel:1))goto done;
     for(i=0;i<f->count;i++) {
@@ -65,7 +82,9 @@ int flow_save(const struct TaskFlow *f,const char *path)
         cJSON_AddItemToArray(items,item);
         if(!cJSON_AddStringToObject(item,"path",f->items[i].path) ||
            !cJSON_AddBoolToObject(item,"build",f->items[i].build) ||
-           !cJSON_AddNumberToObject(item,"state",f->items[i].state))goto done;
+           !cJSON_AddNumberToObject(item,"state",f->items[i].state) ||
+           !cJSON_AddNumberToObject(item,"race",f->items[i].race) ||
+           !cJSON_AddBoolToObject(item,"stop_requested",f->items[i].stop_requested))goto done;
     }
     text=cJSON_PrintUnformatted(root);
     if(text)ok=save_text(path,text,65536);
@@ -73,13 +92,14 @@ done:free(text);cJSON_Delete(root);return ok;
 }
 int flow_load(struct TaskFlow *f,const char *path)
 {
-    char *text=read_text(path,65536);const char *end; cJSON *root,*items,*item,*v;struct TaskFlow *next;int ok=0,i;
+    char *text=read_text(path,65536);const char *end; cJSON *root,*items,*item,*v;struct TaskFlow *next;int ok=0,i,version;
     memset(f,0,sizeof(*f));f->paused=1;f->parallel=1;
     if(!text)return 0;
     root=cJSON_ParseWithOpts(text,&end,1);free(text);if(!root)return 0;
     next=calloc(1,sizeof(*next));if(!next){cJSON_Delete(root);return 0;}
     v=cJSON_GetObjectItem(root,"version");items=cJSON_GetObjectItem(root,"items");
-    if(!cJSON_IsNumber(v) || v->valuedouble!=1 || !cJSON_IsArray(items) || cJSON_GetArraySize(items)>FLOW_MAX)goto done;
+    if(!cJSON_IsNumber(v) || (v->valuedouble!=1 && v->valuedouble!=2) || !cJSON_IsArray(items) || cJSON_GetArraySize(items)>FLOW_MAX)goto done;
+    version=v->valueint;
     next->parallel=1;
     v=cJSON_GetObjectItem(root,"parallel");
     if(v) {
@@ -94,6 +114,12 @@ int flow_load(struct TaskFlow *f,const char *path)
            s->valuedouble!=s->valueint || s->valueint<0 || s->valueint>FLOW_CANCELLED)goto done;
         if(s->valueint<=FLOW_RUNNING)for(i=0;i<next->count;i++)
             if(next->items[i].state<=FLOW_RUNNING && !strcmp(next->items[i].path,p->valuestring))goto done;
+        if(version==2) {
+            cJSON *r=cJSON_GetObjectItem(item,"race"),*stop=cJSON_GetObjectItem(item,"stop_requested");
+            if(!cJSON_IsNumber(r) || r->valuedouble!=r->valueint || r->valueint<0 || r->valueint>1000000000 || !cJSON_IsBool(stop))goto done;
+            row->race=r->valueint;row->stop_requested=cJSON_IsTrue(stop);
+            if(row->stop_requested && (!row->race || (s->valueint!=FLOW_RUNNING && s->valueint!=FLOW_CANCELLED)))goto done;
+        }
         strcpy(row->path,p->valuestring);row->build=cJSON_IsTrue(b);row->state=s->valueint;next->count++;
     }
     *f=*next;ok=1;

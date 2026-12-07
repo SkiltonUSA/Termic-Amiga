@@ -61,7 +61,7 @@ int main(int argc,char **argv)
  CHECK(MUIMasterBase && IntuitionBase && GfxBase && DiskfontBase);
  {struct TextAttr a={"helvetica.font",13,0,FPF_DISKFONT},b={"courier.font",13,0,FPF_DISKFONT};bodyfont=OpenDiskFont(&a);codefont=OpenDiskFont(&b);}
  app=ApplicationObject,MUIA_Application_Title,"Termic workflow acceptance",MUIA_Application_Base,"TERMICFLOWCHECK",End;CHECK(app);
- win=WindowObject,WindowContents,VGroup,Child,list(&tasks),Child,status=label("Fixture"),
+ win=WindowObject,WindowContents,VGroup,Child,list(&navigation),Child,status=label("Fixture"),
   Child,projectname=entry(120),Child,editor(&prompt,0),Child,editor(&source,0),End,End;CHECK(win);
  DoMethod(app,OM_ADDMEMBER,win);
  CHECK(flow_build_windows());task_flow.paused=1;task_flow.parallel=2;SetAttrs(queue_limit,MUIA_NoNotify,TRUE,MUIA_Cycle_Active,1,TAG_DONE);project_count=1;strcpy(project_paths[0],project);
@@ -147,7 +147,7 @@ done:
   /* Finish isolated builds before disposing their UI; never kill live tasks. */
   task_flow.paused=1;for(i=0;i<180 && any_jobs();i++){Delay(25);poll_jobs();}
  }
- if(app)MUI_DisposeObject(app);
+ navigation_clear();if(app)MUI_DisposeObject(app);navigation_free_class();
  if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
  if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);
  if(action_icon_class)__termic_mui_unclass(MUIMasterBase,action_icon_class);

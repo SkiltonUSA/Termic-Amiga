@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 from host_process import executable_command, process_options
-from codex_relay import Mailbox, THREAD, TOOLS, WRITE, dynamic_tools, LiveText
+from codex_relay import Mailbox, THREAD, TOOLS, WRITE, dynamic_tools, LiveText, heartbeat_loop, drain_heartbeat
 
 NAMES = {'claude': 'Claude', 'cursor': 'Cursor'}
 POLL_SECONDS = 20
@@ -49,9 +49,21 @@ async def check_login(provider, executable, state):
             proc.kill(); await proc.wait()
 
 
+def job_env(provider, state, job):
+    env = clean_env(provider, state)
+    if provider == 'claude' and 'effort' in job:
+        # Highest-priority native setting also overrides a resumed session.
+        # "auto" sends no level and uses the provider default (subject to caps).
+        env['CLAUDE_CODE_EFFORT_LEVEL'] = job['effort'] or 'auto'
+    return env
+
+
 def command_for(provider, executable, job, work, config):
+    effort = job.get('effort', '')
+    if effort and (provider != 'claude' or effort not in ('low', 'medium', 'high', 'xhigh', 'max')):
+        raise ValueError('This provider does not support the selected effort')
     if provider == 'claude':
-        allowed = ','.join('mcp__amiga__' + t['name'] for t in dynamic_tools(job['readonly']))
+        allowed = ','.join('mcp__amiga__' + t['name'] for t in dynamic_tools(job['readonly'], job.get('advice', False)))
         command = executable_command(executable) + ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
                    '--tools', '', '--allowedTools', allowed, '--permission-mode', 'dontAsk',
                    '--strict-mcp-config', '--mcp-config', str(config), '--setting-sources', '',
@@ -59,10 +71,18 @@ def command_for(provider, executable, job, work, config):
     else:
         command = executable_command(executable) + ['-p', '--output-format', 'stream-json', '--stream-partial-output', '--trust',
                    '--approve-mcps', '--workspace', str(work)]
+    if job.get('images'):
+        if provider!='claude':raise ValueError('Image input requires Codex or Claude')
+        command += ['--input-format','stream-json']
     if job['model']:
         command += ['--model', job['model']]
+    if effort:
+        command += ['--effort', effort]
     if job['thread']:
         command += ['--resume', job['thread']]
+        if job.get('fork_session'):
+            if provider != 'claude':raise ValueError('Session fork requires Codex or Claude')
+            command += ['--fork-session']
     return command
 
 
@@ -130,12 +150,13 @@ class ToolServer:
         self.clients = set()
         self.operations = {}
         self.pending = None
+        self.advice = None
 
     async def dispatch(self, request):
         if not isinstance(request, dict) or not hmac.compare_digest(str(request.get('token', '')), self.token):
             raise ValueError('Invalid relay client')
         if request.get('op') == 'list':
-            catalog = [{k: v for k, v in t.items() if k != 'type'} for t in dynamic_tools(self.job['readonly'])]
+            catalog = [{k: v for k, v in t.items() if k != 'type'} for t in dynamic_tools(self.job['readonly'], self.job.get('advice', False))]
             if self.job.get('provider') == 'cursor':
                 for tool in catalog:
                     tool['description'] += ' Starts an operation; collect its actual result using await_operation before taking the next step.'
@@ -149,7 +170,8 @@ class ToolServer:
             if not isinstance(arguments, dict) or set(arguments) != {'operation_id'}:
                 raise ValueError('Supply operation_id')
             return await self.await_operation(arguments['operation_id'])
-        if name not in TOOLS or (self.job['readonly'] and name in WRITE) or not isinstance(arguments, dict):
+        from agent_advice import NAME
+        if name not in (TOOLS | ({NAME} if self.job.get('advice') else set())) or (self.job['readonly'] and name in WRITE) or not isinstance(arguments, dict):
             raise ValueError('Tool unavailable')
         if polling:
             # The CLI may time out a synchronous MCP call before the Amiga
@@ -199,6 +221,13 @@ class ToolServer:
             self.calls += 1
             if self.live:
                 await self.live.finish()
+            from agent_advice import NAME
+            if name == NAME:
+                if self.advice is None:raise ValueError('Second opinion unavailable')
+                await self.mailbox.text('\n[Read-only second opinion: supplied text only]\n')
+                result = await self.advice(arguments)
+                await self.mailbox.text('[Second opinion returned]\n')
+                return result
             await self.mailbox.text('\n[Amiga: ' + name + ']\n')
             result = await self.mailbox.send('tool', name=name, arguments=arguments)
             await self.mailbox.text('[Amiga tool returned: ' + name + ']\n')
@@ -252,16 +281,19 @@ async def run_cli_job(bridge, job, executable, state):
     proc = heartbeat = reader_task = server = cursor_config = None
     live = LiveText(mailbox)
     tools = ToolServer(mailbox, job, live)
+    from agent_advice import Advice
+    tools.advice = Advice(job, executable, state=state)
     status = 'failed'
+    heartbeat_stop = asyncio.Event()
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    work = state / (provider + '-workspace'); work.mkdir(exist_ok=True, mode=0o700)
+    from codex_relay import job_workspace
+    work = job_workspace(state / (provider + '-workspace'), job)
     try:
-        await mailbox.send('ping')
+        await mailbox.send('ping', effort_control=True, session_control=True, image_control=True, advice_control=True)
         await mailbox.text('[Connecting to ' + label + ' on host...]\n')
-        async def keepalive():
-            while True:
-                await asyncio.sleep(10); await mailbox.send('ping')
-        heartbeat = asyncio.create_task(keepalive())
+        if provider == 'claude' and job.get('effort'):
+            await mailbox.text('[Requested Claude effort: '+job['effort']+'. Model/account limits may apply.]\n')
+        heartbeat = asyncio.create_task(heartbeat_loop(mailbox, heartbeat_stop))
         await check_login(provider, executable, state)
         with tempfile.TemporaryDirectory(prefix='termic-job-', dir=state) as temp:
             directory = Path(temp)
@@ -277,9 +309,13 @@ async def run_cli_job(bridge, job, executable, state):
                 path = cfg / 'cli-config.json'
                 settings = json.loads(path.read_text()) if path.exists() else {}
                 settings.update({'version': 1, 'editor': {'vimMode': False}, 'permissions': {
-                    'allow': ['Mcp(amiga:' + t['name'] + ')' for t in dynamic_tools(job['readonly'])] + ['Mcp(amiga:await_operation)'],
+                    'allow': ['Mcp(amiga:' + t['name'] + ')' for t in dynamic_tools(False)] + ['Mcp(amiga:await_operation)'],
                     'deny': ['Shell(*)', 'Read(**)', 'Write(**)', 'WebFetch(*)']}})
-                path.write_text(json.dumps(settings)); path.chmod(0o600)
+                # Global policy is identical for concurrent jobs. Each private
+                # MCP server independently enforces the task's access mode.
+                pending = directory / 'cli-config.json'
+                pending.write_text(json.dumps(settings)); pending.chmod(0o600)
+                pending.replace(path)
                 # CURSOR_CONFIG_DIR selects CLI settings/auth, but MCP discovery
                 # uses the workspace's .cursor/mcp.json on current Cursor CLI.
                 project_config = work / '.cursor'
@@ -287,12 +323,16 @@ async def run_cli_job(bridge, job, executable, state):
                 cursor_config = project_config / 'mcp.json'
                 cursor_config.write_text(config.read_text())
                 cursor_config.chmod(0o600)
+            from image_payload import fetch_images,claude_input
+            image_folder=Path(temp)/'images';image_folder.mkdir()
+            images=await fetch_images(bridge,job,image_folder)
             command = command_for(provider, executable, job, work, config)
-            proc = await asyncio.create_subprocess_exec(*command, cwd=work, env=clean_env(provider, state),
+            proc = await asyncio.create_subprocess_exec(*command, cwd=work, env=job_env(provider, state, job),
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL, limit=4 * 1024 * 1024, start_new_session=os.name != 'nt', **process_options())
             guidance = '\n\n'.join(g['path'] + ':\n' + g['text'] for g in job['guidance'])
             prompt = (job['instructions'] + '\nUse only the amiga MCP tools for the remote Amiga task. '
+                      'If consult_agent is available, it can give a text-only second opinion without tools. '
                       'The host workspace is empty. Do not use local files, commands, browser, subagents or other tools. '
                       'Write ASCII C89 or ARexx. Use run_arexx, run_python, or build then run_program when execution is requested.\n' + guidance + '\nUser task:\n' + job['prompt'])
             if provider == 'cursor':
@@ -300,7 +340,8 @@ async def run_cli_job(bridge, job, executable, state):
                            'until completed or failed, then inspect the actual result. A running response is not '
                            'success or failure. Do not repeat the original tool, switch tools, or finish the task '
                            'while its operation is pending. Polls do not consume the native tool-call limit.')
-            proc.stdin.write(prompt.encode()); await proc.stdin.drain(); proc.stdin.close()
+            wire=(json.dumps(claude_input(prompt,images))+'\n').encode() if images else prompt.encode()
+            proc.stdin.write(wire); await proc.stdin.drain(); proc.stdin.close()
             async def consume():
                 text = CLIText(provider, live)
                 result = None; saved_session = None
@@ -310,6 +351,8 @@ async def run_cli_job(bridge, job, executable, state):
                     if session:
                         if not isinstance(session, str) or not THREAD.fullmatch(session):
                             raise ValueError('Invalid host conversation identifier')
+                        if job.get('fork_session') and session == job['thread']:
+                            raise ValueError('Provider reused the original session instead of forking')
                         if saved_session and session != saved_session:
                             raise ValueError('Host changed conversation identifier during a turn')
                         if session != saved_session:
@@ -341,16 +384,17 @@ async def run_cli_job(bridge, job, executable, state):
         if isinstance(error, asyncio.CancelledError): raise
     finally:
         await terminate(proc)
-        for task in (heartbeat, reader_task):
-            if task: task.cancel()
-        await asyncio.gather(*[t for t in (heartbeat, reader_task) if t], return_exceptions=True)
-        await live.close()
         if server: server.close(); await server.wait_closed()
         await tools.close()
+        await drain_heartbeat(heartbeat, heartbeat_stop, mailbox)
+        for task in (reader_task,):
+            if task: task.cancel()
+        await asyncio.gather(*[t for t in (reader_task,) if t], return_exceptions=True)
+        await live.close()
         if cursor_config:
             cursor_config.unlink(missing_ok=True)
         try:
             await mailbox.send('done', status=status)
             await bridge.remove(*(job['id'] + suffix for suffix in ('.in', '.out', '.r0', '.r1', '.stopped')))
-        except Exception: pass
-    return status == 'completed'
+        except Exception: status = 'failed'
+    return status == 'completed' and not mailbox.broken

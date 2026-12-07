@@ -275,7 +275,9 @@ int run_agent(void)
         if (!request)
             break;
         cJSON_AddStringToObject(request, "model", model);
-        cJSON_AddStringToObject(request, "instructions", agent_instructions);
+        {char *instructions=profile_instructions(profile,agent_instructions);
+        if(!instructions) {cJSON_Delete(request);break;}
+        cJSON_AddStringToObject(request,"instructions",instructions);free(instructions);}
         cJSON_AddNumberToObject(request, "max_output_tokens", profile->tokens);
         cJSON_AddBoolToObject(request, "parallel_tool_calls", 0);
         cJSON_AddBoolToObject(request, "store", 1);

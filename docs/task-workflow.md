@@ -2,9 +2,9 @@
 
 Open **View > Kanban board** with **Right Amiga Y**. The board uses the same
 lifecycle as desktop Termic: **Backlog**, **Needs attention**, **Working**,
-**Review**, **Done** and **Archived**. It shows managed project workspaces and
+**Review**, **Done** and **Archived**. It shows managed Workspaces and
 their tasks, with independent column scrolling, counts, search and an
-all/current-project filter. Search matches task or project names; press Return
+all/current-Workspace filter. Search matches task or Workspace names; press Return
 to apply it. Up to 128 matching workspaces are displayed.
 
 Select a row to open its workspace, queue an agent/build, review agent edits,
@@ -105,32 +105,44 @@ to 32 KiB and saves retain `.bak`. Switching notes and closing the window save
 changes; a failed save keeps the note open. Notes cannot be saved while their
 task is reserved by a queued or running job.
 
-## Git branches, host worktrees and GitHub
+## Git branches, Pi worktrees and GitHub
 
-**Right Amiga G** opens Git branches and worktrees. Native actions list, create
-and switch branches in the current task's initialized Amiga Git repository.
-They use normal Git protections and never force checkout. Task source copies
-remain independent. The installed native amiga-git does not support worktrees.
+**Right Amiga G** opens Git branches and worktrees. All built-in Git controls
+run on the Pi, including Changes > Prepare Pi / Status / Diff / Commit.
+Set the repository, task branch and base here first. No forced checkout is used.
 
-Host actions require the updated **Termic AI Proxy**, Git and GitHub CLI (`gh`)
-on the Mac or Windows host. Sign in to GitHub there and configure your Git
-commit name/email on that host. Enter `owner/repository`,
-a task branch distinct from the base branch, and a commit/PR title.
+The candidate's worktree actions now use the Pi over A314. See [Pi setup and
+recovery](a314.md). Install Git and authenticate GitHub CLI (`gh`) on the Pi;
+configure its Git author there. Mac/Windows remains the AI provider host.
 
-- **Worktree status** prepares/opens the task branch in a managed host worktree
-  and returns status. Creating it may fetch the named repository.
-- **Sync and commit** reads supported task source files from the Amiga and
-  commits changes on that host branch. It refuses a dirty worktree, including
-  untracked files. Files missing from the Amiga are not deleted from the host.
-- **Create PR** asks for confirmation, synchronizes, commits and pushes the
-  task branch, then creates a GitHub PR or reuses an existing one.
+- **Worktree status** prepares and inspects the task's private Pi checkout.
+- **List / Create from base / Switch branch** manage Pi branches. Dirty files
+  block branch changes. **Diff** compares against the cached base and includes
+  uncommitted Pi changes; **Remotes** displays the configured URLs.
+- **Fetch** updates origin without changing task files. **Merge base** asks
+  before fetching and merging; conflicts remain on the Pi for review.
+  **Abort merge** asks before discarding merge-resolution edits.
+- **Sync and commit** transfers supported Amiga task source files and commits
+  on the Pi branch. Dirty checkouts are refused, including untracked files.
+  A first sync refuses different existing Pi files without a matching baseline.
+  Subsequent syncs propagate tracked deletions only when the Pi copy is unchanged.
+- **Pull sources** imports the Pi branch's supported editable files, preserves local
+  edits and preflights conflicts. Deleted sources retain recovery copies.
+- **Set upstream** configures an optional second GitHub remote for Fetch, Diff and
+  Merge base, without changing the origin used for pushes.
+- **Push branch** publishes existing Pi commits. **Merge PR** confirms and requests
+  a normal GitHub merge pinned to the current Pi commit; GitHub checks still apply.
+- **Create PR** asks before syncing, committing, pushing and creating/reusing
+  a GitHub PR. GitHub credentials remain on the Pi.
+- **Pi utilities**, also available from Tools, provides status, explicit task
+  indexing, snapshot search, checksum-verified HTTPS downloads and ZIP/tar
+  extraction on the Pi. Results appear in task activity.
 
-Credentials stay on the host. These operations run through the existing relay,
-without an AI request. Stop cancels host subprocesses. A failed sync/commit can
-leave a dirty worktree for inspection; it is not automatically reset or retried.
-The proxy stores repositories/worktrees below its state drawer's `git/` folder.
-These controls target GitHub HTTPS repositories; alternate hosts/remotes and
-pull-request merging are outside this implementation.
+Stop requests cancellation and retains the task reservation until the Pi
+acknowledges completion. A crash does not replay claimed work. See [Pi transfer
+limits and recovery](a314.md#candidate-operations) before importing a repository.
+An interactive Amiga merge-conflict editor is not provided; resolve Git conflicts
+in the Pi checkout, then import the result.
 
 ## Process-monitor acceptance task
 
@@ -152,3 +164,51 @@ Update TermicAgent and BuildProject together.
 [Follow-up messages](follow-up-messages.md) can wait for a busy task without
 replacing its instructions. Right Amiga T opens that queue; Right Amiga D
 opens worker and lock diagnostics for the current task.
+
+## Agent races (candidate)
+
+Broadcast can create a race by selecting at least two agents and enabling
+**Race: first successful task stops the other copies**. Each agent works in
+its own task copy. Review the paused queue and choose a worker limit before
+resuming. Actual host concurrency follows the connected proxy's advertised
+capacity; older proxies continue to run one host job at a time.
+
+The first successful completion reported to Termic wins. Queued siblings are
+cancelled; running siblings receive cooperative Stop and remain reserved
+until their worker exits. A failed contender does not pause its siblings.
+If every contender fails, the queue pauses. Results are not automatically
+merged into the original project; review the winning copy first.
+
+Cancellation intent survives restart. Termic pauses the queue on restart and
+reattaches to surviving workers. Race queues use file version 2, which older
+Termic builds cannot read. Queues without race groups retain version 1.
+Portable tests and native hardware acceptance passed: two real workers ran
+concurrently with isolated sessions, the first success cancelled its sibling,
+and both workers exited. Host claims prevent replay after interruption. See
+[verification](verification.md) for the tested scope.
+
+
+### Hidden, archived and trashed work
+
+Project/Workspace menus and the shared list's Show filter manage inactive
+work. Hide affects navigation only; hidden work remains on Kanban. Task archive
+uses the existing Archived state and restores to Backlog. Archiving a project
+places its work in Archived without overwriting child states; restore the
+project before changing its task columns. Archive/delete refuse queued jobs,
+running workers and live embedded Shells, including a project's child tasks.
+
+Delete asks for confirmation and removes work to Termic's Trash view. It keeps
+files in place and frees no disk space. Trashed projects/tasks are omitted from
+Kanban. Restore from Trash retains earlier hidden/archive flags. These flags
+are durable organisation metadata, not file-access permissions. See
+[interface controls and persistence](amiga-interface.md).
+
+## Workspace creation and editing
+
+The tree calls projects Workspaces. `>`/`<` toggle a branch, and `[+]` after
+a Workspace name opens Add Task for that parent. Tasks are indented; the idle
+Ready suffix is hidden. One bottom + opens New Workspace, Add Task or Edit
+Selected. Double-click opens details, including name, task instructions, AI
+profile and per-task model. Renaming retains paths and queue identity.
+See [the interface guide](amiga-interface.md) for GitHub preparation on the Pi,
+model persistence, validation and recovery.

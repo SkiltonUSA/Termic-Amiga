@@ -27,7 +27,8 @@ class GuideTests(unittest.TestCase):
             for link in re.findall(r'@\{"[^"]+" LINK ([A-Za-z0-9_]+)\}', line):
                 self.assertIsNotNone(current)
                 edges[current].append(link.lower())
-            self.assertEqual(line.count("@{"), line.count("}"), line)
+            # Plain JSON/C braces are text; only @{ starts an inline command.
+            self.assertEqual(line.count("@{"), len(re.findall(r"@\{[^}]*\}", line)), line)
         self.assertIsNone(current)
         self.assertEqual(nodes[0], "main")
         self.assertIn("index", nodes)

@@ -44,12 +44,21 @@ async def main(args):
      await asyncio.sleep(1)
      before=await b.shell(stage+'/ChromeProbe query "'+TITLES[panel]+'"')
      if 'front=1' not in before:continue
-     reply=await b.session.call_tool('amiga_screenshot',{'window':TITLES[panel]})
+     previous_timeout=b.session.operation_timeout
+     try:
+      b.session.operation_timeout=180  # Full RTG frames can exceed one minute over A314.
+      reply=await b.session.call_tool('amiga_screenshot',{'window':TITLES[panel]})
+     finally:b.session.operation_timeout=previous_timeout
      raw='\n'.join(getattr(c,'text','') for c in reply.content)
      match=re.search(r'Screenshot saved: (.+) \((\d+)x(\d+), (RLE|truecolor), (\d+) rows received\)',raw)
      after=await b.shell(stage+'/ChromeProbe query "'+TITLES[panel]+'"')
      if not reply.isError and match and match[3]==match[5] and 'front=1' in after:
       source=Path(match[1]);target=out/name
+      if args.pi_ssh_config:
+       from pi_capture import retrieve
+       fetched=out/(Path(name).stem+'-transfer'+source.suffix)
+       await retrieve(b,stage,str(source),fetched,args.pi_ssh_config)
+       source=fetched
       if source.suffix=='.png':shutil.copyfile(source,target)
       else:subprocess.run(['sips','-s','format','png',str(source),'--out',str(target)],check=True,capture_output=True)
       print('Captured '+name,flush=True);return
@@ -59,13 +68,24 @@ async def main(args):
    raise AssertionError('Incomplete capture '+name)
   try:
    await wait('ready.txt',lambda text:text=='MATRIX_PASS');print('Native size/page matrix passed',flush=True)
+   assert await root.read('startup.txt')=='MAXIMIZED_ZOOM_PASS'
+   startup=json.loads(await root.read('startup-geometry.json'))
+   frame=dict(panel='main',width=startup['width'],height=startup['height'],view=1)
+   await control(frame)
+   await wait('state.json',lambda s:all(json.loads(s).get(k)==v for k,v in frame.items()))
+   await capture('main','workspace-maximized.png')
+   await b.shell(stage+'/ChromeProbe zoom "'+TITLES['main']+'"')
+   await asyncio.sleep(1)
+   await capture('main','workspace-restored.png')
+   await b.shell(stage+'/ChromeProbe zoom "'+TITLES['main']+'"')
+   await asyncio.sleep(1)
    states=[]
    for panel,width,height,view,shot in [
     ('main',340,280,1,'editor-340x280.png'),('main',340,280,0,'agent-340x280.png'),
-    ('main',340,280,5,'projects-340x280.png'),('main',340,280,6,'tasks-340x280.png'),('main',340,280,7,''),('main',340,280,8,'cli-340x280.png'),('main',340,280,4,'settings-340x280.png'),('main',340,280,9,'processors-340x280.png'),
+    ('main',340,280,5,'projects-tasks-340x280.png'),('main',340,280,6,''),('main',340,280,7,'cli-340x280.png'),('main',340,280,4,'settings-340x280.png'),('main',340,280,8,'processors-340x280.png'),
     ('main',640,480,1,''),('main',1024,800,1,'workspace-1024x800.png'),
     ('main',1024,800,0,'agent-1024x800.png'),
-    *[(p,340,280,9 if p=='monitor' else 1,'') for p in ('agents','access','board','queue','review','scratchpad','git','monitor')]]:
+    *[(p,340,280,8 if p=='monitor' else 1,'') for p in ('agents','access','board','queue','review','scratchpad','git','monitor')]]:
     frame=dict(panel=panel,width=width,height=height,view=view)
     await control(frame)
     raw=await wait('state.json',lambda s:all(json.loads(s).get(k)==v for k,v in frame.items()))
@@ -76,11 +96,12 @@ async def main(args):
    await control({'panel':'close'})
    await wait('result.txt',lambda s:s.startswith('SCALING_PASS'))
    (out/'passed.json').write_text(json.dumps({'size_page_matrix':True,'unsaved_source_preserved':True,
-       'native_window_controls':True,'auxiliary_windows_shrink':True,'fixture':stage},indent=2))
+       'maximized_startup_and_zoom':True,'native_window_controls':True,'auxiliary_windows_shrink':True,'fixture':stage},indent=2))
    print('Responsive MUI acceptance passed',flush=True)
   finally:
    if not (await root.read('result.txt')):await control({'panel':'close'})
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--binary',type=Path,required=True)
  p.add_argument('--probe',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--server',default='http://127.0.0.1:55110/mcp')
+ p.add_argument('--pi-ssh-config',type=Path,help='Host adapter ssh.conf for Pi-relayed screenshot retrieval')
  asyncio.run(main(p.parse_args()))

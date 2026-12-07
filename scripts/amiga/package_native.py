@@ -15,7 +15,7 @@ import tempfile
 import urllib.request
 from fetch_micropython import fetch as fetch_micropython
 from release_policy import check_tree, check_lha_names
-from release_docs import write_docs
+from release_docs import write_docs, plain_readme
 from install_layout import check_native_layout
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +32,7 @@ SCRIPTS = [
     "ReadMe",
     "Termic.guide",
     "InstallUI",
+    "PiConsole",
 ]
 
 
@@ -85,7 +86,7 @@ def main():
         stage.mkdir()
         program = stage / "Program"
         program.mkdir()
-        for name in ("TermicNative", "TermicAgent", "TermicStorage", "TermicMCP", "TermicCheck"):
+        for name in ("TermicNative", "TermicCLI", "TermicAgent", "TermicStorage", "TermicMCP", "TermicCheck"):
             binary = args.binaries / name
             if binary.read_bytes()[:4] != b"\x00\x00\x03\xf3":
                 raise ValueError(f"Not an Amiga Hunk executable: {name}")
@@ -113,6 +114,14 @@ def main():
         shutil.copytree(SOURCE / "Project", program / "Source/Template")
         shutil.copytree(SOURCE / "Examples", program / "Examples")
         shutil.copytree(SOURCE / "Prompts", program / "Prompts")
+        (program / "Tools/Pi").mkdir(parents=True)
+        for name in ("worker.py", "install.py", "setup_repository.py", "install_github_cli.py"):
+            shutil.copyfile(ROOT / "scripts/pi" / name, program / "Tools/Pi" / name)
+        # IconX supplies the console and owns its lifetime; omit NewShell's EndCLI.
+        (program / "Tools/Pi/Terminal").write_text((SOURCE / "PiConsole").read_text().replace("EndCLI\n", ""))
+        shutil.copyfile(SOURCE / "Terminal.info", program / "Tools/Pi/Terminal.info")
+        (program / "Tools/Pi/README.txt").write_text(plain_readme((ROOT / "docs/a314.md").read_text(), "https://github.com/SkiltonUSA/Termic-Amiga/blob/main/docs/"), encoding="ascii", errors="replace")
+        shutil.copyfile(ROOT / "LICENSE", program / "Tools/Pi/LICENSE.txt")
         (program / "Tools/MicroPython").mkdir(parents=True)
         for name in runtime_lock['files']:
             shutil.copyfile(runtime/name, program/"Tools/MicroPython"/name)
@@ -135,7 +144,7 @@ def main():
             if path.is_file():
                 path.chmod(
                     0o755
-                    if path.name in ("TermicNative", "TermicAgent", "TermicStorage", "TermicMCP", "TermicCheck", "Termic Amiga")
+                    if path.name in ("TermicNative", "TermicCLI", "TermicAgent", "TermicStorage", "TermicMCP", "TermicCheck", "Termic Amiga")
                     else 0o644
                 )
         write_docs(stage, "native")

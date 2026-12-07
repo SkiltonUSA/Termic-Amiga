@@ -14,7 +14,11 @@ vc +aos68k -cpu=68020 -O1 worker.c messages.c hardware.c relay.c profiles.c agen
 If WARN
   Quit 20
 EndIf
-vc +aos68k -cpu=68020 -O1 -ITermic:SDK/MUI/Developer/C/Include -ITermic:SDK/MCC_TextEditor/Developer/C/include -ITermic:apps/process-monitor -DTERMIC_EMBEDDED gui.c messages.c project_search.c Termic:apps/process-monitor/main.c diagnostics.c change_review.c taskflow.c prompts.c profiles.c vendor/cJSON.c files.c workspace.c syntax.c -o Termic:TermicNative.new -lamiga -lmieee
+vc +aos68k -cpu=68020 -O1 -ITermic:SDK/MUI/Developer/C/Include -ITermic:SDK/MCC_TextEditor/Developer/C/include -ITermic:apps/process-monitor -DTERMIC_EMBEDDED gui.c messages.c project_search.c Termic:apps/process-monitor/main.c diagnostics.c change_review.c taskflow.c prompts.c profiles.c vendor/cJSON.c files.c workspace.c syntax.c cli_session.c cli_terminal.c -o Termic:TermicNative.new -lamiga -lmieee
+If WARN
+  Quit 20
+EndIf
+vc +aos68k -cpu=68020 -O1 cli_worker.c -o Termic:TermicCLI.new -lamiga
 If WARN
   Quit 20
 EndIf
@@ -46,6 +50,11 @@ EndIf
 Rename Termic:TermicNative.new Termic:TermicNative
 Protect Termic:TermicAgent +e
 Protect Termic:TermicNative +e
+If EXISTS Termic:TermicCLI
+  Delete Termic:TermicCLI
+EndIf
+Rename Termic:TermicCLI.new Termic:TermicCLI
+Protect Termic:TermicCLI +e
 If EXISTS Termic:TermicMCP
   Delete Termic:TermicMCP
 EndIf

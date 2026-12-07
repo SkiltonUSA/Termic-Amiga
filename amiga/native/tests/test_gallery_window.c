@@ -47,18 +47,18 @@ static void gallery_rows(Object *o,const char **rows)
 static int gallery_seed(void)
 {
  int i;char title[100];
- static const char *pr[]={"Hello Amiga","Process tools",NULL};
- static const char *ta[]={"Offline questions","Build greeting","Review changes",NULL};
+ static const char *pr[]={"[-] Hello Amiga","      Main workspace [Ready]","      Offline questions [Ready]","      Build greeting [Review]","[+] Process tools",NULL};
  static const char *fi[]={"main.c","ReadMe","AGENTS.md","SKILL.md",NULL};
  static const char *cards[]={"Plan demo | Hello Amiga","Check headers | Hello Amiga","Build greeting | Hello Amiga","Review main.c | Hello Amiga","Add ReadMe | Hello Amiga","Old example | Hello Amiga"};
  static const char *qu[]={"01  Queued          Agent  Review greeting","02  Queued          Build  Build greeting","03  Finished        Build  Compile example",NULL};
  set(win,MUIA_Window_Title,"Termic Amiga " TERMIC_VERSION " - Demo");
- gallery_rows(projects,pr);gallery_rows(tasks,ta);gallery_rows(files,fi);
+ gallery_rows(navigation,pr);
+ gallery_rows(files,fi);
  set(heading,MUIA_Text_Contents,"Hello Amiga / Offline questions");
- set(projectname,MUIA_String_Contents,"Hello Amiga");set(taskname,MUIA_String_Contents,"Offline questions");
+
  set(source,MUIA_TextEditor_Contents,demo_source);set(prompt,MUIA_TextEditor_Contents,"what is the capital of peru\n");
  set(transcript,MUIA_TextEditor_Contents,"\33P[79C8FF]Tiny 2.1: offline question answering\n\n\33P[F2B66D]Demo: Tiny is selected for this task.\n\33P[F2B66D]Runs locally on the Amiga 68k CPU.\n\33P[F2B66D]No API key or Mac proxy is required.\n\n\33P[79C8FF]Enter a short question below to start.\n\33P[F2B66D]Maximum: 72 printable ASCII characters.\n\33P[F2B66D]Use /help for local tools and saved context.\n");
- cli_log("Demo CLI transcript\n\n> Echo Hello Amiga\nHello Amiga\n\nCLI, ARexx and MicroPython\nuse the mode selector above.\n");
+ set(cli_output,MUIA_TextEditor_Contents,"\033P[E6EDF3]Demo CLI transcript\n\n> Echo Hello Amiga\nHello Amiga\n\nPersistent Shell / MicroPython\nOptional Pi Python 3\n");
  set(cli_directory,MUIA_Text_Contents,"Work:Projects/HelloAmiga");
  set(command,MUIA_String_Contents,"Echo Hello Amiga");
  set(output,MUIA_TextEditor_Contents,"Demonstration build log\n\nvc +aos68k -cpu=68020 -O1 main.c\n  -o Program.new -lamiga\n\nBuild completed.\nProgram.new promoted to Program.\n");
@@ -88,54 +88,35 @@ static int gallery_seed(void)
  shortcut_defaults(shortcut_map);shortcut_ready=1;
  return 1;
 }
-/* Written native acceptance: exercise the production editor, key routing and
- * worker submission in this isolated Acceptance drawer only. */
+/* Detailed interactive flows live in test_cli_window.c. The gallery keeps a
+ * real field-input and log-isolation check, not the removed editable-log UI. */
 static int gallery_cli_checks(void)
 {
- char path[PATH_SIZE],*raw;ULONG sigs,id;int i,found;struct IntuiMessage key;
-#define CLI_CHECK(x) do {if(!(x))return __LINE__;}while(0)
- CLI_CHECK(!value(cli_output,MUIA_TextEditor_ReadOnly));
- cli_log("Synthetic output\n");
- set(win,MUIA_Window_ActiveObject,cli_output);
- DoMethod(cli_output,MUIM_TextEditor_InsertText,"Echo inline-ok >inline-marker.txt",MUIV_TextEditor_InsertText_Cursor);
- CLI_CHECK(cli_capture() && !strcmp(cli_console.draft,"Echo inline-ok >inline-marker.txt"));
- join(path,current,"missing-transcript.txt");content(transcript,path,"Synthetic history\n");
- CLI_CHECK(cli_capture() && !strcmp(cli_console.draft,"Echo inline-ok >inline-marker.txt"));
- job_output("Synthetic update\n");
- CLI_CHECK(cli_capture() && !strcmp(cli_console.draft,"Echo inline-ok >inline-marker.txt"));
- CLI_CHECK(value(cli_output,MUIA_TextEditor_CursorY)==cli_console.row);
- memset(&key,0,sizeof(key));key.IDCMPWindow=(struct Window *)value(win,MUIA_Window_Window);
- key.Code=0x44;CLI_CHECK(cli_key_event(&key));found=0;
- while((id=DoMethod(app,MUIM_Application_NewInput,&sigs))!=0)if(id==CLI_INLINE)found++;
- CLI_CHECK(found==1);
- /* History selection does not execute the prompt. */
- set(cli_output,MUIA_TextEditor_CursorY,0);cli_submit(CLI_INLINE);CLI_CHECK(!any_jobs());
- set(cli_output,MUIA_TextEditor_CursorY,cli_console.row);cli_submit(CLI_INLINE);
- CLI_CHECK(any_jobs() && !*cli_console.draft);
- DoMethod(cli_output,MUIM_TextEditor_InsertText,"Echo draft-kept",MUIV_TextEditor_InsertText_Cursor);
- cli_submit(CLI_INLINE);CLI_CHECK(cli_capture() && !strcmp(cli_console.draft,"Echo draft-kept"));
- for(i=0;i<300 && any_jobs();i++){Delay(10);poll_jobs();}
- CLI_CHECK(!any_jobs() && cli_capture() && !strcmp(cli_console.draft,"Echo draft-kept"));
- join(path,current,"inline-marker.txt");raw=read_text(path,100);CLI_CHECK(raw && strstr(raw,"inline-ok"));free(raw);
- /* Return in the separate field ignores the unsubmitted inline draft. */
- set(command,MUIA_String_Contents,"Echo field-ok >field-marker.txt");cli_submit(CLI_FIELD);
- CLI_CHECK(any_jobs() && !*(char *)value(command,MUIA_String_Contents));
- for(i=0;i<300 && any_jobs();i++){Delay(10);poll_jobs();}
- CLI_CHECK(!any_jobs() && cli_capture() && !strcmp(cli_console.draft,"Echo draft-kept"));
- join(path,current,"field-marker.txt");raw=read_text(path,100);CLI_CHECK(raw && strstr(raw,"field-ok"));free(raw);
- /* Editing history or a multiline paste cannot become executable input. */
- set(cli_output,MUIA_TextEditor_Contents,"edited output\n> Echo forbidden >forbidden.txt");
- cli_submit(CLI_INLINE);CLI_CHECK(!any_jobs());cli_render();CLI_CHECK(cli_capture());
- DoMethod(cli_output,MUIM_TextEditor_InsertText,"\nEcho forbidden",MUIV_TextEditor_InsertText_Cursor);
- cli_submit(CLI_INLINE);CLI_CHECK(!any_jobs());cli_render();
- join(path,current,"forbidden.txt");CLI_CHECK(!exists(path));
- cli_console_clear(&cli_console);cli_log("Inline command: passed\nInput field: passed\nDraft kept: passed\n\nType after >.\nReturn runs command.\n");
- strcpy(cli_console.draft,"Echo Hello Amiga");cli_render();
- set(command,MUIA_String_Contents,"");
- message("Type after > and press Return. Commands use the selected workspace.");
- join(path,project_root,"cli-passed.txt");CLI_CHECK(save_text(path,"CLI_WIDGETS_AND_COMMANDS_PASS",128));
- return 0;
+ char path[PATH_SIZE],*raw;ULONG sigs,id;int i,ok=0,failure=0;
+#define CLI_CHECK(x) do {if(!(x)){failure=__LINE__;goto cli_finish;}}while(0)
+ CLI_CHECK(value(cli_output,MUIA_TextEditor_ReadOnly));
+ set(command_mode,MUIA_Cycle_Active,0);
+ set(command,MUIA_String_Contents,"Echo field-ok >field-marker.txt");cli_submit();
+ CLI_CHECK(cli_current && !*(char *)value(command,MUIA_String_Contents));
+ for(i=0;i<500;i++){
+  while((id=DoMethod(app,MUIM_Application_NewInput,&sigs))!=0)workspace_event(id);
+  cli_view_poll();Delay(2);join(path,current,"field-marker.txt");raw=read_text(path,100);
+  ok=raw && strstr(raw,"field-ok");free(raw);if(ok)break;
+ }
+ CLI_CHECK(ok && !any_jobs());
+ set(command,MUIA_String_Contents,"Echo draft-kept");job_output("Synthetic build output\n");
+ CLI_CHECK(!strcmp((char *)value(command,MUIA_String_Contents),"Echo draft-kept"));
+ raw=(char *)DoMethod(cli_output,MUIM_TextEditor_ExportText);
+ ok=raw && !strstr(raw,"Synthetic build output");if(raw)FreeVec(raw);CLI_CHECK(ok);
+cli_finish:
+ cli_view_close();for(i=0;i<500;i++){cli_view_poll();Delay(2);if(cli_view_close())break;}
+ if(i==500){failure=failure?failure:__LINE__;while(!cli_view_close()){cli_view_poll();Delay(2);}}
+ cli_view_cleanup();cli_quitting=0;cli_current=NULL;
+ if(failure)return failure;
+ set(cli_output,MUIA_TextEditor_Contents,"\033P[E6EDF3]Persistent Shell: passed\nField input: passed\nBuild log isolation: passed\nShutdown: passed\n");
+ join(path,current,"cli-passed.txt");if(!save_text(path,"CLI_WIDGETS_AND_COMMANDS_PASS",80))return __LINE__;
 #undef CLI_CHECK
+ return 0;
 }
 int main(int argc,char **argv)
 {
@@ -223,8 +204,8 @@ int main(int argc,char **argv)
  }
  REQUIRE(captures>0 && ticks<36000);
 done:
- cli_console_clear(&cli_console);
- termic_monitor_close();if(app)MUI_DisposeObject(app);guide_free(&guide_doc);
+ cli_view_cleanup();
+ termic_monitor_close();if(app)MUI_DisposeObject(app);navigation_free_class();guide_free(&guide_doc);
  if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
  if(workspace_class)__termic_mui_unclass(MUIMasterBase,workspace_class);
  if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);

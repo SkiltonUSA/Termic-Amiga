@@ -18,7 +18,7 @@ def check_native_layout(root):
     for name in ROOT_DRAWERS:
         if not (root / name).is_dir() or (root / name).is_symlink():
             raise ValueError('Expected a root drawer: ' + name)
-    for name in ('TermicNative', 'TermicAgent', 'TermicMCP', 'TermicStorage', 'TermicCheck',
+    for name in ('TermicNative', 'TermicCLI', 'TermicAgent', 'TermicMCP', 'TermicStorage', 'TermicCheck',
                  'Termic.guide', 'BuildNative', 'Setup', 'InstallSDK', 'InstallUI'):
         if not (root / 'Program' / name).is_file():
             raise ValueError('Missing program file: ' + name)

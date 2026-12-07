@@ -9,7 +9,7 @@ static int action_icon_kind(const char *text,int id)
 {
     if(*text=='/')return -1; /* Command palettes keep their command names. */
     if(id>=2000 && id<2100 && strcmp(text,"Save") && strcmp(text,"Use") && strcmp(text,"Cancel"))return -1;
-    if(id==CANCEL)return AI_STOP;
+    if(id==CANCEL || id==CLI_STOP_UI)return AI_STOP;
     if(!strcmp(text,"Save") || !strncmp(text,"Save ",5))return AI_SAVE;
     if(!strcmp(text,"Run") || !strcmp(text,"Execute"))return AI_RUN;
     if(!strcmp(text,"Start agent"))return AI_AGENT;

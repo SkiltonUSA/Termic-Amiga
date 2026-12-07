@@ -1,0 +1,6 @@
+# Optional Roadshow interface for the TF4060 ROM A314 driver.
+# Install in DEVS:NetInterfaces only after checking for address conflicts.
+device=TF4060:a314/Devs/a314eth.device
+unit=0
+address=192.168.2.2
+netmask=255.255.255.0
