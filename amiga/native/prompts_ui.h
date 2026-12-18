@@ -4,9 +4,11 @@ static cJSON *prompts_defaults, *prompts_items;
 static Object *prompts_destination,*prompts_destination_note;
 static const char *prompt_destinations[]={"Task composer","Profile instructions",NULL};
 static char prompts_profile_id[32],prompts_task[PATH_SIZE],prompts_target_text[512];
+static Object *prompts_labels,*prompts_filter;
+static int prompt_rows[PROMPTS_MAX],prompt_visible;
 static int prompts_selected=-1, prompts_loading;
 enum { PL_OPEN=3000, PL_SELECT, PL_NEW, PL_DUPLICATE, PL_REMOVE, PL_RESET,
-       PL_RESTORE, PL_UP, PL_DOWN, PL_SAVE, PL_USE, PL_CANCEL, PL_INSERT };
+       PL_RESTORE, PL_UP, PL_DOWN, PL_SAVE, PL_USE, PL_CANCEL, PL_FILTER, PL_INSERT };
 static int prompts_store(void)
 {
     cJSON *p=cJSON_GetArrayItem(prompts_items,prompts_selected), *copy;
@@ -21,6 +23,9 @@ static int prompts_store(void)
     cJSON_ReplaceItemInObjectCaseSensitive(copy,"title",cJSON_CreateString(title));
     cJSON_ReplaceItemInObjectCaseSensitive(copy,"body",cJSON_CreateString(body_text));
     cJSON_ReplaceItemInObjectCaseSensitive(copy,"enabled",cJSON_CreateBool(value(prompts_enabled,MUIA_Cycle_Active)));
+    cJSON_DeleteItemFromObjectCaseSensitive(copy,"labels");
+    if(*(char *)value(prompts_labels,MUIA_String_Contents))
+        cJSON_AddStringToObject(copy,"labels",(char *)value(prompts_labels,MUIA_String_Contents));
     if(body)FreeVec(body);
     if(!prompt_valid(copy)) {
         cJSON_Delete(copy);set(prompts_note,MUIA_Text_Contents,"Enter a title and body (maximum 8192 bytes, no control codes).");return 0;
@@ -31,6 +36,7 @@ static void prompts_fields(void)
 {
     cJSON *p=cJSON_GetArrayItem(prompts_items,prompts_selected);
     prompts_loading=1;
+    set(prompts_labels,MUIA_String_Contents,prompt_string(p,"labels"));set(prompts_labels,MUIA_Disabled,p==NULL);
     set(prompts_title,MUIA_String_Contents,prompt_string(p,"title"));
     {
         char *styled=syntax_colours(prompt_string(p,"body"),0);
@@ -53,13 +59,25 @@ static void prompts_refresh(int selected)
     prompts_loading=1;
     DoMethod(prompts_list,MUIM_KillNotify,MUIA_List_Active);
     DoMethod(prompts_list,MUIM_List_Clear);
-    cJSON_ArrayForEach(p,prompts_items) {
-        snprintf(row,sizeof(row),"%s%s",cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(p,"enabled"))?"[Off] ":"",prompt_string(p,"title"));
-        DoMethod(prompts_list,MUIM_List_InsertSingle,row,MUIV_List_Insert_Bottom);
+    {
+        const char *filter=(char *)value(prompts_filter,MUIA_String_Contents);
+        int i=0,active=0;
+        prompt_visible=0;
+        if(selected>=count)selected=count-1;
+        set(prompts_list,MUIA_List_Quiet,TRUE);
+        cJSON_ArrayForEach(p,prompts_items) {
+            const char *labels=prompt_string(p,"labels");
+            if(prompt_matches(p,filter)){
+                if(i==selected)active=prompt_visible;
+                prompt_rows[prompt_visible++]=i;
+                snprintf(row,sizeof(row),"%s%s%s%s",cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(p,"enabled"))?"[Off] ":"",prompt_string(p,"title"),*labels?"  /  ":"",labels);
+                DoMethod(prompts_list,MUIM_List_InsertSingle,row,MUIV_List_Insert_Bottom);
+            }
+            i++;
+        }
+        prompts_selected=prompt_visible?prompt_rows[active]:-1;
+        SetAttrs(prompts_list,MUIA_NoNotify,TRUE,MUIA_List_Active,prompt_visible?active:MUIV_List_Active_Off,MUIA_List_Quiet,FALSE,TAG_DONE);
     }
-    if(selected>=count)selected=count-1;
-    prompts_selected=selected;
-    SetAttrs(prompts_list,MUIA_NoNotify,TRUE,MUIA_List_Active,selected,TAG_DONE);
     prompts_loading=0;prompts_fields();
     notify(prompts_list,MUIA_List_Active,MUIV_EveryTime,PL_SELECT);
 }
@@ -85,7 +103,8 @@ static void prompts_open(void)
     }
     text=read_text("Termic:Prompts/defaults.json",PROMPTS_LIMIT);
     prompts_defaults=text?cJSON_Parse(text):NULL;free(text);
-    stored_path=exists("ENV:Termic/prompts.json")?"ENV:Termic/prompts.json":"Termic:Config/prompts.json";
+    stored_path=APP_NAMED?app_profile.temporary:"ENV:Termic/prompts.json";
+    if(!exists(stored_path))stored_path=APP_FILE(prompts,"prompts.json");
     if(exists(stored_path)) {
         text=read_text(stored_path,PROMPTS_LIMIT);stored=text?cJSON_Parse(text):NULL;free(text);
         if(!stored) {message("Cannot read prompts.json. Repair it before editing the library.");goto fail;}
@@ -102,9 +121,10 @@ static void prompts_open(void)
             Child,HGroup,MUIA_Group_Spacing,6,Child,button("New",PL_NEW),Child,button("Duplicate",PL_DUPLICATE),
             Child,button("Remove",PL_REMOVE),Child,button("Reset selected",PL_RESET),
             Child,button("Restore missing defaults",PL_RESTORE),Child,button("Up",PL_UP),Child,button("Down",PL_DOWN),Child,HVSpace,End,
-            Child,HGroup,Child,VGroup,MUIA_Weight,32,Child,list(&prompts_list),End,
+            Child,HGroup,Child,VGroup,MUIA_Weight,32,Child,HGroup,Child,label("Find"),Child,prompts_filter=entry(64),End,Child,list(&prompts_list),End,
             Child,VGroup,MUIA_Weight,68,Child,HGroup,Child,label("Title"),Child,prompts_title=entry(96),
             Child,label("Enabled"),Child,prompts_enabled=cycle(yesno),End,
+            Child,HGroup,Child,label("Labels"),Child,prompts_labels=entry(64),End,
             Child,editor(&prompts_body,0),End,End,
             Child,HGroup,Child,label("Destination"),Child,prompts_destination=cycle(prompt_destinations),End,
             Child,prompts_destination_note=label(""),Child,prompts_note=label(""),
@@ -116,10 +136,12 @@ static void prompts_open(void)
             MUIA_TextEditor_Pen,0xffe6edf3UL,MUIA_TextEditor_WrapMode,MUIV_TextEditor_WrapMode_SoftWrap,TAG_DONE);
         DoMethod(app,OM_ADDMEMBER,prompts_window);
         notify(prompts_list,MUIA_List_Active,MUIV_EveryTime,PL_SELECT);
+        notify(prompts_filter,MUIA_String_Contents,MUIV_EveryTime,PL_FILTER);
         notify(prompts_window,MUIA_Window_CloseRequest,TRUE,PL_CANCEL);
         notify(prompts_window,MUIA_Window_InputEvent,(ULONG)"-repeat esc",PL_CANCEL);
     }
     set(prompts_destination,MUIA_Cycle_Active,0);set(prompts_destination_note,MUIA_Text_Contents,prompts_target_text);
+    SetAttrs(prompts_filter,MUIA_NoNotify,TRUE,MUIA_String_Contents,"",TAG_DONE);
     prompts_refresh(0);set(prompts_window,MUIA_Window_CloseRequest,FALSE);
     set(prompts_window,MUIA_Window_Open,TRUE);set(prompts_window,MUIA_Window_Activate,TRUE);return;
 fail:cJSON_Delete(stored);cJSON_Delete(prompts_defaults);prompts_defaults=NULL;
@@ -128,8 +150,8 @@ fail:cJSON_Delete(stored);cJSON_Delete(prompts_defaults);prompts_defaults=NULL;
 static int prompts_save(int permanent)
 {
     cJSON *delta=prompts_delta(prompts_defaults,prompts_items);char *text=delta?cJSON_PrintUnformatted(delta):NULL;int ok=0;
-    if(text && mkdir_safe("ENV:Termic") && (!permanent || write_preference("Termic:Config","prompts.json",text,PROMPTS_LIMIT)))
-        ok=write_preference("ENV:Termic","prompts.json",text,PROMPTS_LIMIT);
+    if(text && mkdir_safe(APP_ENV) && (!permanent || write_preference(APP_CONFIG,"prompts.json",text,PROMPTS_LIMIT)))
+        ok=write_preference(APP_ENV,"prompts.json",text,PROMPTS_LIMIT);
     cJSON_Delete(delta);free(text);
     if(!ok)set(prompts_note,MUIA_Text_Contents,"Save failed. Check free space and prompt size; this window retains your edits.");
     return ok;
@@ -141,11 +163,14 @@ static void prompts_event(ULONG id)
     if(id==PL_CANCEL){prompts_close();return;}
     if(prompts_loading || !prompts_items)return;
     if(!prompts_store()) {
-        SetAttrs(prompts_list,MUIA_NoNotify,TRUE,MUIA_List_Active,prompts_selected,TAG_DONE);return;
+        for(n=0;n<prompt_visible;n++)if(prompt_rows[n]==prompts_selected)
+            SetAttrs(prompts_list,MUIA_NoNotify,TRUE,MUIA_List_Active,n,TAG_DONE);
+        return;
     }
     p=cJSON_GetArrayItem(prompts_items,n);count=cJSON_GetArraySize(prompts_items);
     switch(id) {
-    case PL_SELECT:n=value(prompts_list,MUIA_List_Active);break;
+    case PL_FILTER:break;
+    case PL_SELECT:n=value(prompts_list,MUIA_List_Active);if(n<0 || n>=prompt_visible)return;n=prompt_rows[n];break;
     case PL_NEW:case PL_DUPLICATE:
         if(count>=PROMPTS_MAX) {set(prompts_note,MUIA_Text_Contents,"Library limit: 48 prompts.");return;}
         {
@@ -154,6 +179,8 @@ static void prompts_event(ULONG id)
             q=cJSON_CreateObject();cJSON_AddStringToObject(q,"id",key);
             cJSON_AddStringToObject(q,"title",id==PL_DUPLICATE && p?prompt_string(p,"title"):"New prompt");
             cJSON_AddStringToObject(q,"body",id==PL_DUPLICATE && p?prompt_string(p,"body"):"Describe the work for the agent.");
+            if(id==PL_DUPLICATE && p)cJSON_AddStringToObject(q,"labels",prompt_string(p,"labels"));
+            SetAttrs(prompts_filter,MUIA_NoNotify,TRUE,MUIA_String_Contents,"",TAG_DONE);
             cJSON_AddBoolToObject(q,"enabled",1);cJSON_AddItemToArray(prompts_items,q);n=count;
         }break;
     case PL_REMOVE:if(p)cJSON_DeleteItemFromArray(prompts_items,n);break;
@@ -164,6 +191,7 @@ static void prompts_event(ULONG id)
         cJSON_ArrayForEach(q,prompts_defaults)if(!prompt_find(prompts_items,prompt_string(q,"id")) && cJSON_GetArraySize(prompts_items)<PROMPTS_MAX)
             cJSON_AddItemToArray(prompts_items,cJSON_Duplicate(q,1));break;
     case PL_UP:case PL_DOWN:
+        if(*(char *)value(prompts_filter,MUIA_String_Contents)){set(prompts_note,MUIA_Text_Contents,"Clear Find before reordering.");return;}
         if(p && (id==PL_UP?n>0:n<count-1)) {
             q=cJSON_DetachItemFromArray(prompts_items,n);n+=id==PL_UP?-1:1;cJSON_InsertItemInArray(prompts_items,n,q);
         }break;

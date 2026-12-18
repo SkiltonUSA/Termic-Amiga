@@ -11,6 +11,11 @@ static Object *access_pages;
 static Object *build_access_window(void)
 {
     Object *o,*titles;
+    static char commands[256];
+    snprintf(commands,sizeof(commands),
+        "Termic:TermicMCP%s --stdio\nOne JSON-RPC message per line.\n"
+        "Termic:TermicMCP%s --request request.json --reply reply.json",
+        app_profile.args,app_profile.args);
     titles=MUI_NewObject("Title.mui",Child,label("Native tools"),Child,label("Paired clients"),TAG_DONE);
     if(!titles)return NULL;
     o=ResponsiveWindowObject,MUIA_Window_Title,"Termic: Agent access",MUIA_Window_ID,MAKE_ID('T','M','C','P'),
@@ -24,8 +29,7 @@ static Object *build_access_window(void)
           "Native MCP writes use isolated tasks and refuse busy/editor-selected tasks.\n"
           "API keys, profile environment values and arbitrary shell commands are not exposed."),
         Child,label("\33bNative connection"),
-        Child,label("Termic:TermicMCP --stdio\nOne JSON-RPC message per line over standard input/output.\n"
-          "Scripts: TermicMCP --request request.json --reply reply.json"),
+        Child,label(commands),
         Child,label("Save keeps this switch; Use lasts until reboot.\n"
           "Disabling rejects new native tool calls; running workers continue.\n"
           "The Pi gateway's client grants are managed separately in Paired clients."),Child,HVSpace,End,
@@ -75,10 +79,10 @@ static void access_event(int id)
     if (id == AC_SAVE || id == AC_USE)
     {
         s = value(access_enabled, MUIA_Cycle_Active) ? "1" : "0";
-        mkdir_safe("ENV:Termic");
-        if (id == AC_SAVE && !write_preference("Termic:Config", "mcp-enabled", s, 8))
+        mkdir_safe(APP_ENV);
+        if (id == AC_SAVE && !write_preference(APP_CONFIG, "mcp-enabled", s, 8))
             ok = 0;
-        if (!write_preference("ENV:Termic", "mcp-enabled", s, 8))
+        if (!write_preference(APP_ENV, "mcp-enabled", s, 8))
             ok = 0;
         if (!ok)
         {

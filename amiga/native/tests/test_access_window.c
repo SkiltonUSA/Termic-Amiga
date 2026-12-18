@@ -67,7 +67,7 @@ finish:
  join(path,argv[3],"window.result");save_text(path,report,128);
  while(!closed){pump();closed=access_close();}
  access_cleanup();if(app)MUI_DisposeObject(app);navigation_free_class();
- if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
+ dispose_input_classes();
  if(workspace_class)__termic_mui_unclass(MUIMasterBase,workspace_class);
  if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);
  if(action_icon_class)__termic_mui_unclass(MUIMasterBase,action_icon_class);

@@ -22,7 +22,8 @@ int main(void) {
  assert(!strcmp(pi_git_action("--diff"),"diff"));
  assert(!strcmp(pi_git_action("--commit"),"sync"));
  assert(!pi_git_action("--shell"));
- assert(pi_git_snapshot("sync") && pi_git_snapshot("pr"));
+ assert(pi_git_snapshot("sync") && pi_git_snapshot("pr") && pi_git_snapshot("prepare"));
+ assert(pi_git_review("stage-hunk") && pi_git_review("pull-review") && !pi_git_review("sync"));
  assert(!pi_git_snapshot("create") && !pi_git_snapshot("merge-base"));
  r=cJSON_Parse("{\"protocol\":1,\"id\":\"fixture\",\"status\":\"completed\",\"text\":\"caf\\u00e9 \\u03a9\\ud83d\\ude00\"}");
  assert(pi_reply(r,"wrong",&text)==-1);

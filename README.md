@@ -7,26 +7,23 @@ AI agents and task tracking in one application.
 
 ![Termic Amiga: Workspace tree, code editor and CLI](docs/screenshots/workspace-overview.png)
 
-*Captured on an Amiga A4000TX, 7 December 2026. Synthetic demonstration data.*
+*Captured on an Amiga A4000TX, 17 December 2026, with a sample Workspace.*
 
-## Features
+## Start here
 
-- **Workspaces and tasks:** expandable navigation, quick creation, descriptions,
-  Hide/Archive/Trash and a Kanban board.
-- **Code and commands:** syntax colours, direct editing and saving, search,
-  change review, native builds, ARexx and persistent Shell sessions with Stop.
-- **AI coding:** Codex or Claude through the Mac/Windows proxy, with model and
-  effort selection, image attachments, hooks, conversation forks and second opinions.
-  Parallel tasks can race, stopping siblings after the first success.
-- **Offline tools:** Tiny for guide answers and small edits; bundled MicroPython.
-  Optional Pi Python 3 and Rust/Cargo run through A314.
-- **Pi integration:** Git/GitHub, source synchronisation with conflict checks,
-  search/indexing, and gateway discovery with authenticated pairing and revocation.
-- **Native tools:** integrated processor monitoring, profile/prompt presets,
-  native screen-bar menus, keyboard shortcuts and a MUI Guide.
+Open **Help → Contents → First build** to edit, compile and run a counter.
+Choose **Try Tiny** to read the source offline. The [quick start](docs/guide.md)
+covers both exercises and explains when to use a separate task.
 
-**0.2.7 Beta** includes these features. See [implementation and test status](docs/implementation-status.md)
-for validation and remaining checks. ZZ9000 ARM computation is deferred.
+## New in 0.2.8 Beta
+
+- Left-click the permanent menus, use Quick Open and switch between file
+  tabs. Resize the side panels or hide them. Choose light or dark colours.
+- Keep four chats per task, compare independent child agents and queue
+  recurring builds. Track work in Kanban and review edits before accepting.
+- Use the optional Pi for Git, GitHub reviews, indexing, scheduled checks
+  and code navigation. [A314 Network](docs/a314.md#start-and-stop-a314-ethernet)
+  controls the Roadshow link.
 
 ## Languages and AI models
 
@@ -43,6 +40,7 @@ for validation and remaining checks. ZZ9000 ARM computation is deferred.
 | Codex | Mac/Windows proxy; account-supported model IDs |
 | Claude | Mac/Windows proxy; account-supported model IDs |
 | Cursor | Mac/Windows proxy; models supported by its installed CLI |
+| Ollama or LM Studio | Local text chat via a [proxy account](docs/development-phases.md#host-accounts-and-models) |
 | OpenAI Responses API models | Direct API profile with a configurable model ID and API key |
 
 Choose the agent and model in Settings. Available models and reasoning effort
@@ -52,7 +50,7 @@ manifests are also editable. For Rust acceptance details, see
 
 ## Downloads and setup
 
-[Published downloads and checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.7-beta)
+[Published downloads and checksums](https://github.com/SkiltonUSA/Termic-Amiga/releases/tag/v0.2.8-beta)
 include the Amiga LHA, AmiPkg recipe, separate Mac and Windows proxies, and the
 multi-client Amiga-MCP bridge.
 

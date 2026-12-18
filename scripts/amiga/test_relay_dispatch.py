@@ -100,6 +100,18 @@ class DispatchTests(unittest.IsolatedAsyncioTestCase):
         bridge.session.files[bridge.path(names[1])] = json.dumps(values[2]).encode()
         with self.assertRaises(ValueError): await requests(bridge)
 
+    async def test_named_request_never_uses_default_mailbox(self):
+        bridge = Bridge('', 'DH0:Fixture/Relay')
+        bridge.session = Session()
+        task = dict(parallel_job(1), route='studio')
+        for suffix, value in [('.req', task), ('.acc', parallel_job(1)), ('.acc', task)]:
+            bridge.session.files = {bridge.path(task['id'] + suffix): json.dumps(value).encode()}
+            if value.get('route') and suffix == '.acc':
+                self.assertEqual(await requests(bridge), [task])
+            else:
+                with self.assertRaises(ValueError):
+                    await requests(bridge)
+
     def test_workspace_identity_is_stable_and_profile_scoped(self):
         with tempfile.TemporaryDirectory() as directory:
             first = parallel_job(1); second = parallel_job(2)

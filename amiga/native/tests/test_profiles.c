@@ -126,6 +126,12 @@ int main(void)
     assert(profile_valid(&p->items[n]) && !strcmp(p->items[n].name,"Codex on Mac"));
     assert(!profile_command(&p->items[n],0,0,command,sizeof(command)));
     json=profiles_json(p);assert(json && profiles_parse(q,json) && q->items[n].kind==5);free(json);
+    strcpy(p->items[n].route,"personal");
+    json=profiles_json(p);assert(json && profiles_parse(q,json) && !strcmp(q->items[n].route,"personal"));free(json);
+    profile_session(&p->items[n],command);
+    strcpy(p->items[n].route,"work");
+    {char other[96];profile_session(&p->items[n],other);assert(strcmp(command,other));}
+    strcpy(p->items[n].route,"../escape");assert(!profile_valid(&p->items[n]));p->items[n].route[0]=0;
     n=profile_add(p,6,-1);
     assert(profile_valid(&p->items[n]) && !strcmp(p->items[n].name,"Claude on Mac"));
     strcpy(p->items[n].model,"sonnet");

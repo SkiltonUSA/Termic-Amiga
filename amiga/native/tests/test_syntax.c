@@ -47,6 +47,11 @@ int main(void)
     memset(s, ';', 32768);
     s[32768] = 0;
     roundtrip(s);
+    v=syntax_colours(s,1);assert(v && strlen(v)==32768+10);free(v);
+    memset(s,'\n',32768);roundtrip(s);
+    memset(s,'9',32768);
+    for(int i=1;i<32768;i+=2)s[i]=';';
+    roundtrip(s);
     s[32768] = 'x';
     s[32769] = 0;
     assert(!syntax_colours(s, 1));

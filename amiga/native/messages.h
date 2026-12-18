@@ -8,7 +8,7 @@
 enum {MESSAGE_WAITING,MESSAGE_SENDING,MESSAGE_ATTENTION,MESSAGE_SENT};
 struct Followup {
     unsigned long id;
-    char path[384],profile[32],model[128],text[MESSAGE_LIMIT+1];
+    char path[384],profile[32],route[32],model[128],text[MESSAGE_LIMIT+1];
     int kind,readonly,resume,state;
 };
 struct MessageQueue {struct Followup items[MESSAGE_MAX];int count,paused;unsigned long next_id;};

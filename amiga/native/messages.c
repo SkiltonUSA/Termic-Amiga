@@ -24,7 +24,7 @@ static int message_valid(const struct Followup *m)
 }
 int message_profile_matches(const struct Followup *m,const struct AgentProfile *p)
 {
-    return !strcmp(m->profile,p->id) && !strcmp(m->model,p->model) && m->kind==p->kind &&
+    return !strcmp(m->profile,p->id) && !strcmp(m->route,p->route) && !strcmp(m->model,p->model) && m->kind==p->kind &&
            m->readonly==p->readonly && m->resume==p->resume;
 }
 int messages_add(struct MessageQueue *q,const char *path,const struct AgentProfile *p,const char *text)
@@ -33,7 +33,7 @@ int messages_add(struct MessageQueue *q,const char *path,const struct AgentProfi
     if(q->count>=MESSAGE_MAX || !q->next_id || q->next_id>0x7fffffffUL ||
        !message_path(path) || !profile_valid(p) || !text || strlen(text)>MESSAGE_LIMIT)return 0;
     m=q->items+q->count;memset(m,0,sizeof(*m));m->id=q->next_id;
-    strcpy(m->path,path);strcpy(m->profile,p->id);strcpy(m->model,p->model);strcpy(m->text,text);
+    strcpy(m->path,path);strcpy(m->profile,p->id);strcpy(m->route,p->route);strcpy(m->model,p->model);strcpy(m->text,text);
     m->kind=p->kind;m->readonly=p->readonly;m->resume=p->resume;
     if(!message_valid(m))return 0;
     q->next_id++;q->count++;return 1;
@@ -54,7 +54,7 @@ static cJSON *message_json(const struct Followup *m)
 {
     cJSON *o=cJSON_CreateObject();if(!o || !message_valid(m)){cJSON_Delete(o);return NULL;}
     if(!cJSON_AddNumberToObject(o,"id",m->id) || !cJSON_AddStringToObject(o,"path",m->path) ||
-       !cJSON_AddStringToObject(o,"profile",m->profile) || !cJSON_AddStringToObject(o,"model",m->model) ||
+       !cJSON_AddStringToObject(o,"route",m->route) || !cJSON_AddStringToObject(o,"profile",m->profile) || !cJSON_AddStringToObject(o,"model",m->model) ||
        !cJSON_AddStringToObject(o,"text",m->text) || !cJSON_AddNumberToObject(o,"kind",m->kind) ||
        !cJSON_AddBoolToObject(o,"readonly",m->readonly) || !cJSON_AddBoolToObject(o,"resume",m->resume) ||
        !cJSON_AddNumberToObject(o,"state",m->state)){cJSON_Delete(o);return NULL;}
@@ -64,6 +64,7 @@ static int message_parse(struct Followup *m,cJSON *o)
 {
     cJSON *v;memset(m,0,sizeof(*m));
 #define READ_STRING(field) v=cJSON_GetObjectItem(o,#field);if(!cJSON_IsString(v) || strlen(v->valuestring)>=sizeof(m->field))return 0;strcpy(m->field,v->valuestring)
+    if(cJSON_GetObjectItem(o,"route")){READ_STRING(route);}
     READ_STRING(path);READ_STRING(profile);READ_STRING(model);READ_STRING(text);
 #undef READ_STRING
     v=cJSON_GetObjectItem(o,"id");if(!cJSON_IsNumber(v) || v->valuedouble<1 || v->valuedouble>0x7fffffffUL || v->valuedouble!=(unsigned long)v->valuedouble)return 0;

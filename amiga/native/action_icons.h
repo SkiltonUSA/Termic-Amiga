@@ -3,7 +3,7 @@
 enum { AI_SAVE, AI_RUN, AI_STOP, AI_BUILD, AI_SETTINGS, AI_INFO, AI_QUIT,
        AI_NEW, AI_RENAME, AI_FOLDER, AI_SEARCH, AI_REFRESH, AI_DONE, AI_TRASH,
        AI_COPY, AI_UP, AI_DOWN, AI_PROMPT, AI_KEYS, AI_INSERT, AI_CANCEL, AI_AGENT,
-       AI_KANBAN, AI_QUEUE, AI_FINDNEXT, AI_SMALL=0x100 };
+       AI_KANBAN, AI_QUEUE, AI_FINDNEXT, AI_LEFTPANE, AI_RIGHTPANE, AI_SMALL=0x100 };
 static struct MUI_CustomClass *action_icon_class;
 static int action_icon_kind(const char *text,int id)
 {
@@ -107,6 +107,11 @@ static ULONG action_icon_dispatch(__reg("a0") struct IClass *cl,
             SetAPen(rp,pen);SetDrMd(rp,mode);return result;
         }
         switch(kind) {
+        case AI_LEFTPANE:case AI_RIGHTPANE:
+            ai_box(rp,x,y,1,3,19,17);
+            if(kind==AI_LEFTPANE)RectFill(rp,x+3,y+5,x+7,y+15);
+            else RectFill(rp,x+13,y+5,x+17,y+15);
+            break;
         case AI_SAVE:
             ai_box(rp,x,y,3,2,17,18);ai_box(rp,x,y,6,2,14,8);
             ai_box(rp,x,y,6,12,14,18);ai_line(rp,x,y,12,3,12,6);break;

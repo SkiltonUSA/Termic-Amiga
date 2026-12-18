@@ -95,7 +95,7 @@ async def requests(bridge):
     from codex_relay import ID, validate_job
     async with bridge.lock:
         entries = await bridge.entries()
-        names = sorted(name for name in entries if name.endswith('.req') and ID.fullmatch(name[:-4]))
+        names = sorted(name for name in entries if name.endswith(('.req', '.acc')) and ID.fullmatch(name[:-4]))
         if 'request.json' in entries:
             names.insert(0, 'request.json')  # Older native workers remain supported.
         jobs = []
@@ -104,6 +104,8 @@ async def requests(bridge):
             job = validate_job(json.loads(raw))
             if name != 'request.json' and (job['protocol'] != 3 or name[:-4] != job['id']):
                 raise ValueError('Relay request filename/identity mismatch')
+            if name.endswith('.acc') != bool(job.get('route')):
+                raise ValueError('Named accounts require a dedicated mailbox')
             jobs.append(job)
         return jobs
 

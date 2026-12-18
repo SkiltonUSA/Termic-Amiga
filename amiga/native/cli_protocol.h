@@ -12,6 +12,7 @@ enum { CLI_INPUT=1,CLI_STOP,CLI_RESIZE,CLI_CLOSE,CLI_QUERY,
 #define CLI_RAW 2
 #define CLI_CLOSING 4
 #define CLI_MEDIUM 8
+#define CLI_WAITING 16 /* outstanding console read, distinct from a running Shell */
 struct CliMessage {
     struct Message message;
     ULONG magic,version,kind,flags;

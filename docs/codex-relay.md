@@ -40,7 +40,7 @@ On the Amiga:
 3. Save the profile, then select **Codex on Mac** beneath the task composer.
 4. Enter a task and press Tab or the Start Agent icon.
 
-Responses and tool progress appear in the transcript. Build / CLI shows worker
+Responses and tool progress appear in the transcript. Build log shows worker
 status. Stop (Shift F10) requests cancellation. New conversation discards the
 selected profile's local thread reference; it retains the transcript. After
 changing a profile's file-access mode, start a new conversation to refresh

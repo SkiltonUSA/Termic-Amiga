@@ -1,5 +1,7 @@
 # Termic AI Proxy for macOS and Windows 11
 
+See [host accounts and models](development-phases.md#host-accounts-and-models) for named logins and local chat.
+
 Termic AI Proxy is a standalone desktop application. Open it to connect the
 Amiga task composer to Codex, Claude Code or Cursor on your host computer.
 It bundles Python, Qt and the MCP client. The three vendor CLIs and the
@@ -208,7 +210,7 @@ through the existing mailbox; bridge latency determines the visible cadence.
 Pending text is flushed before tool start markers and completion. The
 transcript includes a marker when each Amiga tool returns, including failed
 compiler results; a returned tool does not by itself mean a successful build.
-The Activity and Build / CLI views show native tool activity while the worker
+The Activity and Build log views show native tool activity while the worker
 is running. In the interactive CLI candidate, those logs stay separate from
 the persistent Shell below Files.
 

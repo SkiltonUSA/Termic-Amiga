@@ -6,7 +6,7 @@
 #define PROFILE_LIMIT 196608
 struct AgentProfile
 {
-    char id[32], name[64], model[128], command[256], args[384], yolo[256], resume_args[256],
+    char id[32], route[32], name[64], model[128], command[256], args[384], yolo[256], resume_args[256],
         env[1024], instructions[1024], before_hook[184], after_hook[184];
     int kind, visible, readonly, resume, steps, tokens, usage, effort, fork, advice;
 };

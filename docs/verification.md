@@ -5,6 +5,159 @@ Workbench 3.2.3, MUI 3.8 and subsequently MUI 5.0 (muimaster 21.227),
 TextEditor.mcc 15.56, AmiSSL 5.27 and ZZ9000 RTG.
 The screenshots show synthetic fixtures on that machine.
 
+## Development checks on 17 December 2026
+
+The Amiga tests ran in isolated drawers. The Pi worker service was updated
+after verification. No release was built or installed.
+See the [phase guide](development-phases.md) for the controls and limitations.
+
+- 404 automated tests passed. The development application, agent and MCP
+  worker cross-compiled for 68k. All internal links in the 32-node
+  AmigaGuide resolved. This does not cover rendered navigation on every screen.
+- On the A4000TX, `scripts/amiga/accept_workspace_form.py --bar-only`
+  checked the seven permanent headings, generated the menus and checked
+  Copy availability and the Quick Open command ID. The fixture opened
+  View and sent Escape. Unsaved text survived resizing from 1024×700 to
+  340×280 and back. Individual menu selections still need a manual pass.
+- The same fixture with `--batch-only` refused a busy member, created two
+  independent task copies and verified the paused queue and unchanged
+  originals. It exercised dashboard filters and member selection with
+  synthetic data at compact and full sizes. No cloud job ran.
+- Separately, `scripts/pi/check_development.py` queried the Termic-Amiga
+  repository from the Pi. Both live GitHub lists were empty. Nonempty
+  review and CI results were covered with fixtures.
+- On the A4000TX, the Workspace fixture exercised Quick Open, tabs,
+  identifier completion, prompt filtering, hiding and restoring side panels,
+  setup cancellation, failed and successful preference saves, resizing to
+  340×280 and back to 1024×700, and shutdown. It verified that a child
+  started with a source copy and no inherited session file, and tested the
+  running indicator with a simulated job. It switched chats, compared two
+  synthetic transcripts, saved a winner and rechecked both source trees.
+- A second launch with a synthetic saved layout restored the light editor,
+  Files and CLI colours. The actual MUI horizontal and vertical weights
+  matched the saved fixture (24 and 120). An earlier fixture incorrectly
+  ran Reset before reading those weights. The corrected fixture passed.
+  Both windows closed and the test reservations were released.
+- The setup fixture on the A4000TX used a private layout file. It exercised
+  Back, Later, Finish, a saved last Workspace with no layout, a saved layout
+  with setup deferred, and an unknown layout version. Normal quit preserved
+  the unknown layout and did not write unchanged settings. The fixture
+  reloaded settings in the same process. It also checked enabled controls for
+  Git status, live Python, clangd and text search without submitting any production jobs.
+- The CLI fixture checked cursor changes by sampling screen pixels in the
+  task prompt, source editor, filename field, command input and console.
+  Real Shell commands, Stop, terminal resizing, the Pi Python 3 REPL and
+  shutdown passed. The fixture preserved input focus, an unfinished command
+  and unsaved editor text during 32 simulated progress messages. The loop
+  took 35 ticks at 50 Hz including eight deliberate waits. In the same run,
+  200 disk-based availability checks took 51 ticks versus one tick using
+  the in-memory menu check. This is not an overall UI speed measurement.
+- A second pass used `accept_cli_window.py --native-build` with the
+  installed SDK under `SD032G:Termic-Amiga/Program`. A private Shell
+  compiled a C file with vbccm68k, assembled and linked the program and ran
+  it on the TF4060. The console received `NATIVE_TEST_42`. Checks for input
+  focus, the unfinished command, unsaved source, Pi Python, cache cleanup
+  and the original set of CLI ports all passed. The 32 simulated updates
+  took 51 ticks including the deliberate waits. The loop timer does not
+  measure the total build time. No live agent was invoked.
+- The Pi ran the candidate worker in a disposable A314 queue. Python checks,
+  lexical definitions, live Git status on a temporary checkout and a missed
+  schedule slot passed. The test started and cleanly stopped two separate
+  worker processes. An unclaimed job ran, an interrupted claim returned
+  interrupted, and the second worker preserved both replies. The overdue
+  schedule ran once. A further test confirmed that scheduled live Python
+  checks see edits to tracked files after a worker process restart.
+- The Pi resolved an Amiga system type from a private tree of 687 NDK headers,
+  and a project symbol with local include and preprocessor options. In the
+  latest two-file benchmark a cold lookup took 9.613 s and an identical
+  repeat took 0.119 s, excluding Amiga transfer and UI time. The idle Pi
+  worker was backed up and replaced with the same tested file. Its checksum,
+  active unit, capabilities and advancing heartbeat were checked. No board
+  reboot was performed.
+- The A4000TX TermicAgent fixture contacted the updated service through
+  A314. Status, indexing, a Latin-1 search and a definition guarded by a
+  task-local preprocessor flag all returned exit 0. The last check resolved
+  ULONG to exec/types.h, line 114, column 18 in the installed NDK.
+- A public GitHub issue fetched through the Pi was supplied as a saved review
+  snapshot to the A4000TX fixture. Cancel and Create passed, including a
+  check that the task copied the selected source instead of the Workspace
+  root, kept the issue link and repository, disabled automatic approval and
+  queued no Git request. No issue or repository was modified.
+- A private clangd 19.1.7 installation under the Pi login passed the C
+  document symbol test and found a function in an included header on the
+  real ARMv6 Pi and on macOS. In one run on the Pi Zero, a definition
+  lookup with two synthetic files took 9.806 seconds. Repeating the same
+  index-and-search request took 0.202 seconds. Both timings include local
+  queue and indexing work and exclude the Amiga transfer and UI. The
+  worker caches up to eight reports. Tests cover changed and removed headers
+  and eviction. The earlier read-only GitHub check opened issue and review data.
+- On the A4000TX, an unsaved task note was previewed with a heading, a
+  checklist, a quote and a C code fence. Switching back preserved the cursor
+  and dirty flag. Save wrote the original Markdown with no presentation
+  escapes. The Scratchpads window and the isolated test app closed cleanly.
+- The A4000TX Repository group test linked two tasks in separate Workspaces,
+  rejected duplicate links and ports, preserved a local brief, switched the
+  active Git context and verified Cancel, unlink, save failure and conflict
+  handling. At 822×444 all three lists were visible. At 340×280 the page
+  selector gave each list its own full width, with the port and action
+  controls inside the window. Changing pages retained the member selection,
+  brief and search query. The test app closed normally.
+  A separate TermicAgent test indexed the two synthetic drawers
+  and sent the group search produced by MUI. Both main.c hits came back
+  with distinct member paths through the installed Pi service. Group
+  output was marked to keep cross-repository results out of the active
+  task's compiler diagnostics.
+- On the Pi Zero, two disposable Git repositories with staged and unstaged
+  edits passed the grouped status and diff checks. HEAD, staged file hashes
+  and working file contents matched before and after both reports. The
+  tested worker matched the installed file. The tests used no remote.
+- Live mirror passed a Pi Zero queue test in a private temporary state
+  directory. A change to the task appeared in the preview, a direct edit
+  paused refresh, Stop retained that edit in the saved preview, and a new
+  worker recovered the original directory and contents after simulated
+  interruption. Test remotes were synthetic and no network Git ran.
+- At 340×280 on the A4000TX, Start was disabled at the Workspace root.
+  Selecting a child enabled it and displayed the expected source and
+  destination. Closing submitted nothing and restored the main window.
+  A separate TermicAgent Status request through A314 returned "Live mirror
+  is off" from the installed Pi service with exit code 0. Start and Stop
+  used the isolated Pi queue only. No live user checkout was mirrored.
+- The A4000TX ran `scripts/amiga/accept_workspace_form.py --profiles-only`.
+  A temporary pair of profiles had separate Starter Workspaces and local
+  state. The test rejected an invalid name, persisted the next launch
+  choice, exercised a failed save, applied a layout and closed at 340×280.
+- `scripts/amiga/accept_settings_pi.py` takes that passed fixture and
+  a SettingsAgent built with `tests/test_settings_agent.c` in place of
+  `worker.c`. It runs the generated layout and shortcut requests through
+  A314 against the installed Pi worker code, using a separate test queue
+  and temporary Git state. Both publish/fetch pairs returned exit code 0.
+  Values and revisions matched the local receipts. The final run rejected
+  any request carrying a Workspace path or file attachments by requiring
+  the fixed TermicUI identity and an empty file list. No user Git, settings
+  or accounts were involved. This is a single-machine round trip. The
+  native MCP profile selection and connector arguments were tested on the
+  host, without a live external provider.
+- Source preview passed on the A4000TX in an isolated Workspace using
+  `scripts/amiga/accept_workspace_form.py --preview-only`. The HTML reader
+  showed the unsaved revision, decoded entities and omitted script text.
+  Closing preserved the editor cursor, dirty flag and original file.
+  The first SVG check compared two dark regions and found equal pixel
+  values. With exact pen requests and contrasting sky and sun samples,
+  the 340×280 retest passed. Capture showed the test illustration, and
+  refreshing to unsupported content and back released and reacquired
+  the pens. Close released them. This covers the documented subset only.
+  Host sanitizer checks included 10,000 mutated input pairs.
+- A314 Ethernet, the relay, service discovery and the user worker were active.
+  The Mac and Pi were on different subnets. Two Bonjour scans found no Pi.
+  Same-LAN discovery, a full reboot, Windows and the admin-installed A314
+  firewall guard remain outstanding. This check used the existing paired
+  gateway over Tailscale.
+- Live model services and subscription events, real login
+  separation and Windows remain outside these tests. The host suite uses
+  synthetic accounts, event fixtures and a loopback HTTP listener.
+
+## Earlier hardware checks
+
 The earlier CLI/script update cross-built
 for 68k and passed 11 portable test groups, including profile persistence,
 credential separation, read-only API enforcement, MCP protocol handling and
@@ -2180,3 +2333,256 @@ The next-launch TermicNative, Guide, ReadMe and generated top-level README/licen
 files were installed with CRC verification and rollback copies. The before/after
 window lists matched: the user's running Termic window was preserved. No release
 assets or screenshots were installed.
+
+### UI responsiveness and CLI repaint candidate (7 December 2026)
+
+The idle input path no longer probes four on-disk task markers on every menu
+refresh. Menu state uses local jobs, registered worker ports and the in-memory
+queue; command handlers retain their existing filesystem busy guards before
+saving, launching or changing task data. An external marker can therefore leave
+a command enabled, but the action still refuses the locked task.
+
+CLI polling handles at most 16 messages per session per input round and rearms
+its signal if messages remain. Status-only messages do not dirty the terminal.
+TextEditor contents/cursor updates use Quiet batching and unchanged display
+text is not re-imported. Scrollback/selection holds the displayed snapshot until
+the user returns to the bottom or types; terminal output continues to be parsed
+into the bounded model. Programmatic ANSI cursor movement does not enable that
+hold. The main loop no longer polls/paints the CLI twice around Wait().
+
+The native app and extended CliWindowCheck build with VBCC for 68020. All 25
+portable native tests passed, including Guide links. The physical fixture adds
+message-budget/signal checks, external-lock write refusal, menu timings,
+scrollback, selection and cursor-home updates to the existing real Shell,
+workspace-switching, resizing, Stop and Pi Python checks. The final physical run passed scrollback, selection, resize while reading,
+cursor-home updates, existing Shell/keyboard/workspace/Stop/Pi Python checks
+and clean shutdown. The synthetic black-console screenshot was inspected.
+Two earlier runs exposed fixture ambiguity and resize following the cursor;
+those were resolved before the final run. A transient gateway cleanup error
+was recovered with the saved reservation, without relaunching the test.
+
+On the final run, 200 old filesystem menu checks took 196 ticks (3.92 seconds);
+200 new in-memory checks took one tick (0.02 seconds) at 50 Hz. This measures
+the menu checks on this machine, not whole-app frame rate. The external-lock
+write guard passed. Evidence is in `.context/ui-latency/accept-4/`.
+
+Installed for the next launch with CRC verification of TermicNative,
+Termic.guide and the three changed installed source files. The existing
+production window and its Shell were preserved. Rollback copies are under
+`Program/Backup/ui-speed-<timestamp>`; local installation evidence is in
+`.context/ui-latency/install/`. This is an unreleased development update to
+the 0.2.7 installation: the published archive and AmiPkg receipt were not
+rewritten. AmiPkg integrity checks will report these five development files
+as locally modified until replaced by a versioned package.
+
+### RAM view cache and incremental CLI candidate (7 December 2026)
+
+The follow-up candidate patches changed CLI text spans and removes expired
+scrollback rows, rather than re-importing all retained text for each update.
+Formatting/comparison still occurs in memory; MUI may redraw its visible area.
+This is not a claim of pixel-only painting or a measured whole-app speedup.
+Generated console/Activity/Build edits no longer accumulate undo history.
+
+Log readers share the active snapshot and skip content reads when source
+metadata is unchanged. Appended job logs check their prefix and read new bytes;
+changed transcripts, truncated logs and replacement files are reloaded.
+Recent snapshots and directory catalogues use eight RAM slots, up to 2 MiB
+of payload per instance. Source files and durable logs remain on disk.
+Every recorded directory is validated before a catalogue is reused; explicit
+Refresh and build completion bypass the catalogue. Normal exit removes the
+instance's cache; missing or invalid RAM data falls back to source reads.
+
+All 26 portable native tests passed with address/undefined-behaviour sanitizers
+on the new C tests. A 10,000-byte log plus a five-byte append required 133 bytes
+of reads (two 64-byte prefix anchors plus the new tail); an unchanged poll read
+zero content bytes. Tests cover replacement, truncation, a rename gap, RAM
+reuse, eviction, corruption, nested-directory invalidation and unavailable
+cache fallback. The generated-text patch test preserves 120 history rows while
+replacing the seven-byte prompt line.
+
+The physical fixture checks exact exported CLI text after cursor/colour/erase
+operations and 160 output rows, followed by log updates, RAM restoration,
+catalogue reuse/invalidation and cache cleanup. Its initial append step exposed
+an existing target C-runtime issue: `fopen` modes `a`, `ab` and `r+b` returned
+ERROR_INVALID_LOCK, while `rb`, `wb` and native DOS MODE_READWRITE worked in an
+isolated probe. The fixture now appends through DOS; the cache reads through
+`rb`. Local probe evidence is `.context/ui-cache/io-probe.log`.
+
+The final physical run passed all cache/patch checks and the existing Shell,
+workspace-switching, keyboard/paste, history/selection, resize, Stop and Pi
+Python regression checks. Its RAM drawer was removed on shutdown and the
+user's pre-existing console port set was unchanged. The synthetic 640x480
+black-console screenshot was inspected. Evidence is in
+`.context/ui-cache/accept-3/` (including `view-cache.txt` and `passed.json`).
+The earlier interrupted staging operation was inspected and recovered using
+its own reservation before continuing; no uncertain launch was replayed.
+
+Installed for the next launch with CRC checks of the native binary, Guide and
+seven matching source/header files. Existing files were backed up and verified
+before replacement; the new cache headers had no prior installed copies.
+Rollback drawer: `Program/Backup/ui-cache-1796688236`. Local evidence is in
+`.context/ui-cache/install/`. The running production window and Shell were
+preserved. The initial staging transfer failed before any production write;
+inspection confirmed an idle gateway and absent staged binary before resuming.
+This remains a development update to 0.2.7: the published release and immutable
+AmiPkg receipt were not changed, so integrity checks report the modified
+managed files until a versioned package replaces them.
+
+### Scheduled work and Pi Git review (8 December 2026)
+
+The development candidate adds explicit native schedules and a Pi Git review
+form. It does not claim full desktop parity; remaining work is tracked in
+[the implementation sequence](plans/desktop-parity.md).
+
+All 27 portable native tests and 92 Pi tests passed. The new schedule tests
+cover calendar boundaries, missed repeats, backward clock changes, durable
+claims, serialization limits and invalid definitions. Real Git tests cover
+selective files/hunks, stale patches, conflict-side selection, unresolved
+commit refusal and Latin1 patch round trips. GitHub query argument tests use
+synthetic responses; they are not live GitHub acceptance.
+
+The physical Git review form passed request serialization, validation,
+640x480/340x280 resizing and clean shutdown. Its black patch editor was
+captured and inspected. A stale validation banner on reopening was corrected
+and the final candidate passed a fresh form/capture run. The same fixture
+verified the schedule window's corrected sizing. Local evidence:
+`.context/desktop-parity/git-ui-2/`. Interrupted staging was inspected before
+resuming; the gateway was idle and the test had not launched.
+
+Native TermicAgent then ran Prepare, Stage, Unstage, Stage, Commit staged,
+History and Conflicts through A314 to a synthetic Pi repository. The selected
+file was committed; the second file remained unstaged. No push or GitHub
+mutation occurred. A transport interruption between the commit and history
+was inspected using the original reservation. The completed commit was not
+replayed; history and conflicts were submitted separately and passed.
+Evidence: `.context/desktop-parity/pi-git/` and `finish-pi-git.log`.
+
+The final Pi worker, including Latin1 hunks and `git_review: 1`, is installed.
+The installer backed up the previous worker and service configuration. Its
+first readiness read fell in the service startup gap; later inspection and
+receipt-only continuation confirmed readiness without restarting it again.
+Evidence: `.context/desktop-parity/pi-install-final/`.
+
+The final physical schedule run completed two native builds and a Tiny
+documentation follow-up, preserved the task instruction, and checked pause,
+dirty-buffer deferral, interrupted claims, archived targets and timer cadence.
+The first fixture exposed an unsupported target-runtime date parser; explicit
+fixed-format parsing replaced it. The next exposed a fixed-width button group
+constraining the window, corrected with stretchable form actions. Visual
+inspection then caught the list crowding the instruction editor. The final
+layout gives the list less space and scrolls the fields independently of the
+black instruction editor. Its visible editor geometry, 640x480 capture,
+340x280 resize and clean shutdown all passed. The capture was inspected;
+the pre-existing user Shell ports were unchanged. Evidence:
+`.context/desktop-parity/schedule-7/`.
+
+The final native binary, worker, Guide, Pi worker source and nine matching
+native source/header files were installed for the next launch. All 13 files
+were CRC-verified after replacement. Every existing file was backed up and
+verified first, under `Program/Backup/parity-1796695559`; new headers had no
+prior installed copies. The running production window and Shell ports were
+preserved. Evidence: `.context/desktop-parity/native-install/`.
+The Mac AI proxy GUI was restarted after gateway release; its new worker
+reported ready for Codex, Claude and Cursor. This confirms reconnection, not
+a fresh inference acceptance for each provider. The unrelated AmigaVision
+transfer remained running.
+
+This is a development update to 0.2.7, not a new release. Published archives
+and AmiPkg receipts remain unchanged; managed development files will appear
+locally modified to an integrity check. No screenshot was installed or put
+in release staging.
+
+## Workspace switching on the A4000TX, 14 December 2026
+
+The 0.2.8-dev MUI Workspace fixture passed on the physical machine. With two
+expanded synthetic Workspaces, each with a main row and one child task,
+a full Active tree refresh called the fixture metadata reader 52 times.
+Updating one visible task to Running called it five times. These counts measure
+reader calls, not elapsed time or physical disk accesses. Archive and restore
+also passed, with the affected row disappearing and returning.
+
+The same run checked a real trailing [+] click, dialog cancellation, Workspace
+and task renames, title and model persistence, busy and failed-save refusal,
+the selected file and cursor after a task switch, fallback after file deletion,
+Rust project creation, 340x280 layout and clean shutdown. The 1024x700 capture
+used synthetic code and Shell output. The host suite passed 342 tests with
+one skip. This check did not run an external AI provider or a real user task.
+
+## 17 December 2026 development rebuild
+
+The A4000TX ran isolated MUI 5 fixtures. The Workspace test covered file
+tabs, a failed-save refusal, Quick Open, task switching, cursor restoration,
+deleting a background file, shared Workspace notes and the compact layout.
+The first attempt switched tasks before processing the Quick Open window's
+pending events. Pumping the MUI event queue between actions made the individual
+sidebar, task and source assertions pass. The Git fixture used synthetic issue
+and patch rows, captured requests locally, opened an editable task draft, and
+checked operation-specific fields at 640 by 480 and resizing to 340 by 280.
+The tests did not publish content or alter a real repository.
+
+Run scripts/pi/benchmark_navigation.py beside worker.py to reproduce the
+isolated benchmark. On the installed ARMv6 Pi, 48 generated C files contained
+54,016 bytes and 1,536 symbols. Initial indexing took 1,901 ms and a one-file
+update took 119 ms. Medians of five unchanged passes, definition lookups and
+reference searches were 58 ms, 21 ms and 121 ms respectively. Timing surrounds
+Worker.execute only. It excludes A314 transport, queue delay and MUI rendering.
+The test used a disposable database and the new worker separately from the
+running service.
+
+Instrumenting the allocation requests in syntax_colours on the Mac using the
+first 32,768 bytes of the same gui.c input gave 1,048,608 bytes at baseline and
+65,675 bytes in the candidate. Styled output fell from 172,428 to 65,148 bytes.
+The shipped starter source needed 176,448 and 11,165 bytes respectively.
+These are allocation sizes for one buffer, not application memory totals.
+
+The editor-only Workspace fixture exercised tab activation, Quick Open, local
+identifier completion, syntax colours, prompt labels and zero-result filter
+recovery. The final run used the 0.2.8-dev header, bold active tab and compact
+close control and closed normally. The Git and Workspace layout tests were
+separate synthetic runs. No authenticated GitHub operation was performed.
+
+The host suite passed all 351 tests with TERMIC_GATEWAY_SOURCE set to the
+gateway source staged for 0.2.7. The local 0.2.8-dev LHA was extracted and
+checked against the candidate executables, 106 source/header files, Guide and
+benchmarked Pi worker. It includes README.txt and ABOUT-LICENSE.txt and no
+PNG files. SHA-256 for this local build is
+93c7cc6523654928843725952ed45fe7cec06d7cd8d57914c25e6ef0d0bcfc85.
+Neither a full installation of the archive nor a live service replacement was
+part of this test.
+
+## 17 December 2026 development checks
+
+The host suite passed 358 tests with TERMIC_GATEWAY_SOURCE pointing to the
+existing gateway sources. Cross-compilation covered TermicNative, TermicMCP,
+TermicAgent and isolated 68k test programs. This work did not create a release
+or replace the installed Workbench application or Pi service.
+
+After the reboot, the Termic: assign was missing. The test used a temporary
+assignment to SD032G:Termic-Amiga/Program. No startup file changed. The
+A4000TX ran the independent schedule fixture with its own Exec port, copied
+source, synthetic profiles and schedule store. Native builds, recurring
+dispatch, pause, delayed Tiny work, interrupted-run recovery, compact layout
+and normal shutdown passed. A separate client created a paused MCP entry,
+enabled it from Shell, paused it through MCP and created a second Shell draft.
+Both active and paused summaries preserved 2090-01-02 09:15. The earlier
+signed 32-bit conversion had rejected this valid Amiga timestamp on readback.
+
+The Pi ran scripts/pi/check_development.py with the candidate worker and a
+temporary job queue. A combined snapshot and definition query returned the
+expected line and column. Python syntax checking reused the unchanged index
+and located an intentional error without executing the valid file. Authenticated
+read-only GitHub queries on SkiltonUSA/Termic-Amiga returned empty lists.
+
+The separate Workspace test on MUI 5 used synthetic data and a 1024 by 700
+window. Quick Open, file tabs, identifier completion and prompt filtering
+passed. It created a child with copied source, a parent reference and YOLO
+off. No agent ran. A simulated failed save kept the child's buffer and
+selection intact. A successful retry preserved the independent child edit,
+restored the parent source, switched back and recovered the parent link after
+dismissing the tabs. The window closed normally. The fixture used the
+existing 0.2.7 Beta banner. This was a development test, not an upgrade.
+
+A second read-only Pi run on niklasekstrom/a314 returned seven open issues
+and seven open pull requests. The worker loaded and formatted the first detail
+record of each kind. This verifies the populated list and detail paths. Test
+data covers specific review and CI states. No repository was modified.

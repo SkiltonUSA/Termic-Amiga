@@ -1,6 +1,7 @@
 # Amiga interface conventions
 
-Termic uses MUI's native window menu strip, with Workspace and Edit first,
+Left-click the permanent headings in the main window. Escape dismisses a menu.
+The headings share commands with the native menu strip, with Workspace and Edit first,
 Settings next to Help, separators, command keys and disabled actions.
 The Workspace Open requester imports a source drawer into a managed project.
 The full workspace remains available beneath the menu strip.
@@ -14,8 +15,13 @@ menus**; the latter uses the system menu style. Open these settings from
 Termic to customise this application's appearance. No extra toolbar or
 global Workbench preference change is required.
 
-Git/worktrees, Pi jobs, Pi console, Pi Rust and image attachments are grouped
-under **Tools**; **View** contains the workspace views and task panels.
+**Tools** groups Git/worktrees, Pi jobs, Pi console, Pi Rust, image attachments
+and [A314 Network](a314.md#start-and-stop-a314-ethernet) in 0.2.8 Beta.
+**View** contains the workspace views, panel toggles, reset and status refresh.
+The [development UI](development-phases.md#phase-4--arrange-the-workspace)
+adds setup, colour presets, per-task source tabs and a combined file and
+command search. Agent tabs display a running marker from the job table.
+The indicator adds no file checks or timer polling.
 Tool and settings dialogs inherit an application-owned **Workspace / Settings / Help**
 strip. It offers Iconify, MUI Settings, Contents, shortcuts and About, without
 exposing task-changing or editor-save actions from an unrelated dialog.
@@ -43,6 +49,14 @@ Tab to a button before using application keys that a field consumes.
 Save is available inside the Editor frame beside Find/Next, in the compact
 icon row and in the Workspace menu. Click the source text to type directly;
 Find uses a magnifier; Find Next uses a down arrow and its own hover label.
+Return in the search field runs Find Next. Both wrap to the first match
+and tell you when the search has wrapped. Workspace search selects its first
+result and distinguishes a stopped search from a completed one.
+Files sorts paths alphabetically, ignoring case. Opening a search result or
+compiler diagnostic highlights its file. Double-click the highlighted row
+to return to the editor without reloading it. A failed save keeps the
+previous file selected and preserves the edit. Refresh still scans the
+drawer, but leaves an unchanged list in place.
 F8 and Right-Amiga-S also save. An asterisk before the filename marks unsaved
 changes. A read-only caption and disabled Editor Save button identify a busy
 workspace or a file that could not be loaded. Undo, Redo,
@@ -90,11 +104,28 @@ The candidate CLI pane shows the selected workspace and retains a real Shell
 for it. `CD` and variables persist; switching tasks restores each session.
 The black pane accepts direct keyboard input, while the field submits a line
 to the same Shell or REPL. Agent logs stay separate. CLI, ARexx and bundled
-MicroPython work locally. Optional Pi Python 3 and Pi Linux require a visible
+MicroPython work locally. Shell output continues to arrive while the pane
+is hidden. Termic paints the latest state when the CLI becomes visible.
+Optional Pi Python 3 and Pi Linux require a visible
 A314 share and C:Pi; connection errors are shown in the console. See
 [CLI modes and limitations](agents-and-mcp.md#cli-arexx-and-micropython).
 
-Native MUI Title tabs select Agent, Editor, Build / CLI, Changes and Settings.
+File catalogues and recent log snapshots use a bounded, disposable
+`RAM:TermicCache` store to reduce disk reads when switching workspaces.
+Directory metadata is validated before reuse; Refresh always rescans.
+Saved logs and project data stay on disk. See [cache behaviour](agents-and-mcp.md#cli-arexx-and-micropython).
+
+The heading shows the Workspace and task names. Hover over it to see the
+drawer path. Termic keeps up to eight file and cursor positions in memory
+for the current session. Returning to a task reads the source from disk.
+If its file is missing from the catalogue, the editor falls back to `main.c`.
+A failed save keeps the original task open.
+
+Switching within a Workspace reuses the sibling list. Starting or completing a
+visible task updates its row in the Active view. Archiving or restoring a task
+still refreshes membership. Use Refresh after external changes.
+
+Native MUI Title tabs select Agent, Editor, Build log, Changes, Settings and Processors.
 At compact sizes, a top cycle selector also provides Workspace, Files
 and CLI as full-width panes. F1-F5 and existing menu shortcuts continue to
 select the corresponding work pages.

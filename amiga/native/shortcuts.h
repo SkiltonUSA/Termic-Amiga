@@ -5,13 +5,13 @@
 enum { KEY_NONE, KEY_SEND, KEY_MODE, KEY_NEWLINE, KEY_EDITOR, KEY_HISTORY,
        KEY_TRANSCRIPT, KEY_QUIT, KEY_ACTIVITY, KEY_COMMANDS, KEY_MENTION,
        KEY_CLI, KEY_ESCAPE, KEY_FIND, KEY_TOP, KEY_BOTTOM, KEY_PAGEUP,
-       KEY_PAGEDOWN, KEY_MARK, KEY_UP, KEY_DOWN, KEY_UNAVAILABLE };
+       KEY_PAGEDOWN, KEY_MARK, KEY_UP, KEY_DOWN, KEY_PALETTE, KEY_CHAT, KEY_LEFT_PANEL, KEY_RIGHT_PANEL, KEY_UNAVAILABLE };
 #define KEY_SHIFT 1
 #define KEY_CTRL 2
 #define KEY_ALT 4
 #define KEY_AMIGA 8
 #include <string.h>
-#define SHORTCUT_COUNT 16
+#define SHORTCUT_COUNT 20
 #define SHORTCUT_COMPOSE 1
 #define SHORTCUT_HISTORY 2
 struct ShortcutBinding {unsigned code,mods;};
@@ -32,7 +32,11 @@ static const struct ShortcutDefinition shortcut_defs[SHORTCUT_COUNT]={
  {"pageup","Page up",KEY_PAGEUP,2,{0x48,0}},
  {"pagedown","Page down",KEY_PAGEDOWN,2,{0x49,0}},
  {"up","Up / extend selection",KEY_UP,2,{0x4c,0}},
- {"down","Down / extend selection",KEY_DOWN,2,{0x4d,0}}
+ {"down","Down / extend selection",KEY_DOWN,2,{0x4d,0}},
+ {"palette","Quick Open",KEY_PALETTE,3,{0x19,KEY_CTRL}},
+ {"chat","Next conversation",KEY_CHAT,3,{0x32,KEY_CTRL|KEY_ALT}},
+ {"left","Toggle Workspace",KEY_LEFT_PANEL,3,{0x11,KEY_CTRL|KEY_ALT}},
+ {"right","Toggle Files and CLI",KEY_RIGHT_PANEL,3,{0x23,KEY_CTRL|KEY_ALT}}
 };
 struct ShortcutKey {const char *name;unsigned code;};
 static const struct ShortcutKey shortcut_keys[]={

@@ -1,5 +1,6 @@
 #ifndef TERMIC_NATIVE_H
 #define TERMIC_NATIVE_H
+#include "app_profile.h"
 #include <stddef.h>
 #define SOURCE_LIMIT 32768
 #define RESPONSE_LIMIT 262144

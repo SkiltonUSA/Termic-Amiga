@@ -9,9 +9,11 @@
 /* Termic's Amiga MCP/CLI adapter. Stdout is exclusively JSON-RPC.
  * No friendly banners here: the parser has no sense of humour. */
 #include "native.h"
+#include "conversation.h"
 #include "profiles.h"
 #include "workspace.h"
 #include "version.h"
+#include "schedule.h"
 #include "vendor/cJSON.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -38,6 +40,10 @@ struct Tool
 };
 static const struct Tool tools[] = {
     {"project_list", "List Amiga source projects.", "", 1},
+    {"schedule_list", "List saved schedules and last outcomes in one Workspace.", "project", 1},
+    {"schedule_report", "Read one schedule by decimal ID. Times use the Amiga clock.", "project id", 1},
+    {"schedule_create", "Save a paused schedule. Use local YYYY-MM-DD HH:MM, action agent/build/message and optional repeat once/hourly/daily/weekdays/weekly. Agent and message require agent ID and instruction.", "project name due_local action task? repeat? agent? instruction?", 0},
+    {"schedule_pause", "Pause future runs in the running Termic application. Active work continues.", "project id", 0},
     {"task_list", "List a project's independent source-copy tasks.", "project", 1},
     {"task_new",
      "Create an isolated task by copying project C/H, Python, ARexx, text and Markdown sources. Does not start an agent.",
@@ -359,7 +365,7 @@ static int mutable_task(const char *task)
     pathjoin(p, sizeof(p), task, ".mcp-owned");
     if (kind(p) != 1 || busy_task(task))
         return 0;
-    open = read_text(TERMIC_CONFIG "last-workspace", 384);
+    open = read_text(APP_FILE(last,"last-workspace"), 384);
     if (open)
         open[strcspn(open, "\r\n")] = 0;
     /* Assigns and absolute device paths can name the same drawer. */
@@ -392,7 +398,7 @@ static int launch_task(const char *task, const char *action)
         Close(out);
         return 0;
     }
-    sprintf(line, "Stack 262144\nTermic:TermicAgent %s --project \"%s\"", action, task);
+    sprintf(line, "Stack 262144\nTermic:TermicAgent%s %s --project \"%s\"", app_profile.args, action, task);
     if (SystemTags((STRPTR)line, SYS_Input, in, SYS_Output, out, SYS_Asynch, TRUE, TAG_DONE) ==
         -1)
     {
@@ -426,6 +432,63 @@ static cJSON *data_result(cJSON *data)
     cJSON_Delete(data);
     return r;
 }
+/* MUI owns run claims. CLI and MCP share a read-only view of saved results,
+ * without disclosing prompts, credentials or unrelated workspace paths. */
+static cJSON *schedule_summary(const char *project, const char *id)
+{
+    static const char *states[] = {"ready", "working", "finished", "attention"};
+    static const char *actions[] = {"agent", "build", "message"};
+    static const char *repeats[] = {"once", "daily", "weekdays", "weekly", "hourly"};
+    char base[512], key[16], when[24];
+    struct Schedules *all;
+    cJSON *rows;
+    int i;
+    if (!project_path(project, base))
+        return NULL;
+    all = calloc(1, sizeof(*all));
+    if (!all) return NULL;
+    if (kind(APP_FILE(schedules,"schedules.json")) &&
+        !schedules_load(all, APP_FILE(schedules,"schedules.json")))
+    {
+        free(all);
+        return NULL;
+    }
+    rows = cJSON_CreateArray();
+    for (i = 0; i < all->count; i++)
+    {
+        struct Schedule *s = all->items + i;
+        cJSON *row;
+        snprintf(key, sizeof(key), "%lu", s->id);
+        if (!workspace_name_equal(base, s->workspace) || (id && strcmp(key, id)))
+            continue;
+        row = cJSON_CreateObject();
+        cJSON_AddStringToObject(row, "id", key);
+        cJSON_AddStringToObject(row, "name", s->name);
+        cJSON_AddBoolToObject(row, "enabled", s->enabled);
+        cJSON_AddStringToObject(row, "state", states[s->state]);
+        cJSON_AddStringToObject(row, "action", actions[s->action]);
+        cJSON_AddStringToObject(row, "repeat", repeats[s->repeat]);
+        cJSON_AddNumberToObject(row, "runs", s->runs);
+        if (s->due) {
+            schedule_format_time(s->due, when);
+            cJSON_AddStringToObject(row, "due_local", when);
+        }
+        if (s->claimed) {
+            schedule_format_time(s->claimed, when);
+            cJSON_AddStringToObject(row, "last_local", when);
+            if (s->state == SCHED_DONE || s->state == SCHED_ATTENTION)
+                cJSON_AddNumberToObject(row, "result", s->result);
+        }
+        cJSON_AddItemToArray(rows, row);
+    }
+    free(all);
+    if (id && !cJSON_GetArraySize(rows)) {
+        cJSON_Delete(rows);
+        return NULL;
+    }
+    return rows;
+}
+#include "schedule_client.h"
 static cJSON *run_tool(const struct Tool *tool, cJSON *args)
 {
     const char *name = tool->name, *s;
@@ -462,6 +525,18 @@ static cJSON *run_tool(const struct Tool *tool, cJSON *args)
     }
     if (!strcmp(name, "project_list"))
         return data_result(listing(root, 1));
+    if (!strcmp(name, "schedule_list") || !strcmp(name, "schedule_report"))
+    {
+        result = schedule_summary(str(args,"project"), str(args,"id"));
+        return result ? data_result(result) : content("Unknown Workspace, invalid schedule or unreadable store.", 1);
+    }
+    if (!strcmp(name,"schedule_create") || !strcmp(name,"schedule_pause"))
+    {
+        char reply[180];
+        int ok = schedule_change(!strcmp(name,"schedule_create") ? PLAN_CREATE : PLAN_PAUSE,
+                                 args,reply,sizeof(reply));
+        return content(reply,!ok);
+    }
     if (!strcmp(name, "task_list"))
     {
         if (!project_path(str(args, "project"), base) ||
@@ -630,8 +705,11 @@ static cJSON *run_tool(const struct Tool *tool, cJSON *args)
             return content(ok ? "Scratchpad saved." : "Scratchpad save failed.", !ok);
         }
     }
-    else if (!strcmp(name, "task_result"))
-        pathjoin(path, sizeof(path), task, "transcript.txt");
+    else if (!strcmp(name, "task_result")) {
+        unsigned slot=chat_read(task);
+        if(!slot || !chat_file(path,sizeof(path),task,slot,"transcript.txt"))
+            return content("Conversation selection unreadable.",1);
+    }
     else if (!strcmp(name, "task_log"))
         pathjoin(path, sizeof(path), task, "job.log");
     else
@@ -780,7 +858,7 @@ static cJSON *dispatch(const char *line)
                 {
                     char lock[512], task[512];
                     int locked = 0;
-                    if (!tools[i].readonly && strcmp(tools[i].name, "task_stop") &&
+                    if (!tools[i].readonly && strncmp(name,"schedule_",9) && strcmp(name, "task_stop") &&
                         task_path(a, task))
                     {
                         pathjoin(lock, sizeof(lock), task, ".mcp-lock");
@@ -800,7 +878,7 @@ static cJSON *dispatch(const char *line)
 #endif
                     }
 #if defined(__AMIGA__) || defined(__VBCC__)
-                    if (!tools[i].readonly)
+                    if (!tools[i].readonly && strncmp(name,"schedule_",9))
                     {
                         struct MsgPort *ui;
                         Forbid();
@@ -847,13 +925,46 @@ done:
     cJSON_Delete(q);
     return response;
 }
+static int schedule_cli(int argc, char **argv)
+{
+    cJSON *args = NULL;
+    char reply[180], *raw;
+    int op = -1, ok;
+    unsigned i;
+    if (argc == 4 && !strcmp(argv[2],"create")) {
+        raw = read_text(argv[3],32768);
+        if (raw) args = cJSON_ParseWithOpts(raw,NULL,1);
+        free(raw);
+        for (i=0;i<sizeof(tools)/sizeof(tools[0]);i++)
+            if (!strcmp(tools[i].name,"schedule_create") && valid_args(tools+i,args))
+                op = PLAN_CREATE;
+    } else if (argc == 5) {
+        if (!strcmp(argv[2],"pause")) op=PLAN_PAUSE;
+        if (!strcmp(argv[2],"enable")) op=PLAN_ENABLE;
+        if (!strcmp(argv[2],"delete")) op=PLAN_DELETE;
+        args=cJSON_CreateObject();
+        cJSON_AddStringToObject(args,"project",argv[3]);
+        cJSON_AddStringToObject(args,"id",argv[4]);
+    }
+    if (op < 0 || !args) {
+        cJSON_Delete(args);
+        fprintf(stderr,"Use --schedule create file.json or --schedule pause|enable|delete Workspace ID\n");
+        return 20;
+    }
+    ok = schedule_change(op,args,reply,sizeof(reply));
+    cJSON_Delete(args);
+    fprintf(ok ? stdout : stderr,"%s\n",reply);
+    return ok ? 0 : 20;
+}
 #include "install_layout.h"
 int main(int argc, char **argv)
 {
-    char *line = malloc(MCP_LIMIT + 2), *configured = read_preference("projects-drawer", 383),
+    char *line, *configured,
          *out;
     FILE *in = stdin, *dest = stdout;
     int one = 0, rc = 0;
+    if(!app_args(&argc,&argv))return 20;
+    line=malloc(MCP_LIMIT+2);configured=read_preference("projects-drawer",383);
     if (argc == 2 && !strcmp(argv[1], "--version"))
     {
         puts(version_tag + 7);
@@ -874,6 +985,24 @@ int main(int argc, char **argv)
                 return 20;
             }
     }
+    if (argc >= 2 && !strcmp(argv[1],"--schedule")) {
+        free(line);
+        return schedule_cli(argc,argv);
+    }
+    if ((argc == 3 || argc == 4) && !strcmp(argv[1], "--schedules"))
+    {
+        cJSON *rows = schedule_summary(argv[2], argc == 4 ? argv[3] : NULL);
+        free(line);
+        out = rows ? cJSON_PrintUnformatted(rows) : NULL;
+        cJSON_Delete(rows);
+        if (!out) {
+            fprintf(stderr, "Unknown Workspace, invalid schedule or unreadable store.\n");
+            return 20;
+        }
+        puts(out);
+        free(out);
+        return 0;
+    }
     if (argc == 5 && !strcmp(argv[1], "--request") && !strcmp(argv[3], "--reply"))
     {
         one = 1;
@@ -882,7 +1011,7 @@ int main(int argc, char **argv)
     }
     else if (argc != 1 && !(argc == 2 && !strcmp(argv[1], "--stdio")))
     {
-        fprintf(stderr, "Usage: TermicMCP [--stdio | --request file --reply file]\n");
+        fprintf(stderr, "Usage: TermicMCP [--stdio | --request file --reply file | --schedules workspace [id] | --schedule ...]\n");
         free(line);
         return 20;
     }

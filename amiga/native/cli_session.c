@@ -41,9 +41,10 @@ int cli_session_send(struct CliSession *s,ULONG kind,const void *data,ULONG size
 }
 void cli_session_poll(struct CliSession *s)
 {
- struct Message *message;struct CliMessage *m;
+ struct Message *message;struct CliMessage *m;int budget=16;
  if(!s->port)return;
- while((message=GetMsg(s->port))){
+ /* A chatty child gets a turn, not custody of the entire Workbench. */
+ while(budget-- && (message=GetMsg(s->port))){
   m=(struct CliMessage *)message;
   if(message->mn_Node.ln_Type==NT_REPLYMSG){
    if(s->pending)s->pending--;
@@ -58,12 +59,18 @@ void cli_session_poll(struct CliSession *s)
    if(m->kind==CLI_OUTPUT && m->length<=sizeof(m->data)){
     if(s->output)s->output(s->output_data,m->data,m->length);
     cli_terminal_feed(&s->terminal,m->data,m->length);
+    if(m->length)s->dirty=1;
    }
    if(m->kind==CLI_EXIT){s->exited=1;s->error=m->result;}
-   s->dirty=1;
   }
   ReplyMsg(message);
  }
+ /* Wait() may already have consumed the port signal. Keep queued work live
+  * after yielding to MUI, even if the child sends no further messages. */
+ Forbid();
+ if(s->port->mp_MsgList.lh_Head->ln_Succ)
+  Signal(FindTask(NULL),1UL<<s->port->mp_SigBit);
+ Permit();
 }
 ULONG cli_session_signals(const struct CliSession *s)
 {return s->port?1UL<<s->port->mp_SigBit:0;}

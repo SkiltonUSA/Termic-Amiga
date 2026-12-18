@@ -7,6 +7,7 @@
  * Original Termic and dependency credits remain in README.md and their notices.
  */
 #include "native.h"
+#include "conversation.h"
 #include "profiles.h"
 #include "vendor/cJSON.h"
 #include "workspace.h"
@@ -201,16 +202,16 @@ int run_agent(void)
     int round, success = 0, selected;
     struct AgentProfiles *registry = calloc(1, sizeof(*registry));
     struct AgentProfile *profile;
-    char session[96], usage_path[96];
+    char session[128], usage_path[128],leaf[64];
     if (!registry || !profiles_load(registry) || (selected=profile_selected(registry))<0) {
         puts("Agent profile is missing or invalid. Choose a profile in Settings.");
         free(registry); return 20;
     }
     profile=&registry->items[selected];
     if(profile->kind!=0) { free(registry); return 20; }
-    sprintf(session, TERMIC_PROJECT "session-%s.txt",profile->id);
-    if(!strcmp(profile->id,"openai")) strcpy(session,TERMIC_PROJECT "session.txt");
-    sprintf(usage_path, TERMIC_PROJECT "usage-%s.txt",profile->id);
+    profile_session(profile,leaf);
+    snprintf(session,sizeof(session),TERMIC_PROJECT "%s%s",chat_prefix(worker_chat),leaf);
+    snprintf(usage_path,sizeof(usage_path),TERMIC_PROJECT "%s.last-usage",chat_prefix(worker_chat));
     key = profile_key(profile);
     if(*profile->model) { model=malloc(strlen(profile->model)+1); if(model) strcpy(model,profile->model); }
     else model = read_preference("model", 128);
@@ -225,7 +226,8 @@ int run_agent(void)
         goto done;
     }
     /* Key is used only by transport and never placed in prompts or transcripts. */
-    transcript = fopen(TERMIC_PROJECT "transcript.txt", "a");
+    snprintf(leaf,sizeof(leaf),TERMIC_PROJECT "%s",chat_transcript(worker_chat));
+    transcript = fopen(leaf, "a");
     previous = profile->resume ? read_text(session, 256) : NULL;
     if (previous)
     {

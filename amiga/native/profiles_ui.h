@@ -7,7 +7,7 @@ static Object *profile_name, *profile_model, *profile_keyfield, *profile_command
     *profile_args;
 static Object *profile_yolo, *profile_resume_args, *profile_env, *profile_visible,
     *profile_role;
-static Object *profile_resume, *profile_steps, *profile_tokens, *profile_usage, *profile_kind;
+static Object *profile_route,*profile_resume, *profile_steps, *profile_tokens, *profile_usage, *profile_kind;
 static Object *profile_picker, *profile_fast, *profile_effort_picker;
 static Object *profile_effort_group, *profile_effort_codex, *profile_effort_claude, *profile_effort_default;
 static const char *default_efforts[]={"Default",NULL};
@@ -101,7 +101,7 @@ static void profile_store_fields(void)
     p = &profile_draft.items[profile_edit];
 #define GET(f, o) snprintf(p->f, sizeof(p->f), "%s", (char *)value(o, MUIA_String_Contents))
     GET(name, profile_name);
-    GET(model, profile_model);
+    GET(model, profile_model);GET(route,profile_route);
     GET(command, profile_commandfield);
     GET(args, profile_args);
     GET(yolo, profile_yolo);
@@ -117,6 +117,7 @@ static void profile_store_fields(void)
     /* A type change resets effort instead of reinterpreting another provider. */
     p->effort=p->kind==(int)value(profile_kind,MUIA_Cycle_Active)?value(profile_effort_picker,MUIA_Cycle_Active):0;
     p->kind = value(profile_kind, MUIA_Cycle_Active);
+    if(!profile_is_relay(p->kind))*p->route=0;
     if(p->kind!=5 && p->kind!=6)p->effort=0;
     p->visible = value(profile_visible, MUIA_Cycle_Active);
     p->readonly = value(profile_role, MUIA_Cycle_Active);
@@ -153,7 +154,8 @@ static void profile_show(int index)
     p = &profile_draft.items[index];
 #define PUT(f, o) set(o, MUIA_String_Contents, p->f)
     PUT(name, profile_name);
-    PUT(model, profile_model);
+    PUT(model, profile_model);PUT(route,profile_route);
+    set(profile_route,MUIA_Disabled,!profile_is_relay(p->kind));
     PUT(command, profile_commandfield);
     PUT(args, profile_args);
     PUT(yolo, profile_yolo);
@@ -270,10 +272,10 @@ static void profile_apply(int permanent)
     json = profiles_json(&profile_draft);
     if (!json)
         return;
-    mkdir_safe("ENV:Termic");
-    if (permanent && !write_preference("Termic:Config", "agents.json", json, PROFILE_LIMIT))
+    mkdir_safe(APP_ENV);
+    if (permanent && !write_preference(APP_CONFIG, "agents.json", json, PROFILE_LIMIT))
         ok = 0;
-    if (!write_preference("ENV:Termic", "agents.json", json, PROFILE_LIMIT))
+    if (!write_preference(APP_ENV, "agents.json", json, PROFILE_LIMIT))
         ok = 0;
     free(json);
     for (i = 0; i < profile_draft.count; i++)
@@ -284,13 +286,13 @@ static void profile_apply(int permanent)
             else
                 sprintf(keyname, "key-%s", profile_draft.items[i].id);
             if (permanent &&
-                !write_preference("Termic:Config", keyname, profile_secrets[i], 512))
+                !write_preference(APP_CONFIG, keyname, profile_secrets[i], 512))
                 ok = 0;
-            if (!write_preference("ENV:Termic", keyname, profile_secrets[i], 512))
+            if (!write_preference(APP_ENV, keyname, profile_secrets[i], 512))
                 ok = 0;
-            sprintf(path, "Termic:Config/%s.bak", keyname);
+            snprintf(path,sizeof(path),"%s/%s.bak",APP_CONFIG,keyname);
             DeleteFile((STRPTR)path);
-            sprintf(path, "ENV:Termic/%s.bak", keyname);
+            snprintf(path,sizeof(path),"%s/%s.bak",APP_ENV,keyname);
             DeleteFile((STRPTR)path);
         }
     if (!ok)
@@ -424,6 +426,7 @@ static Object *build_profiles_window(void)
     Child,VGroup,InnerSpacing(8,8),Child,HGroup,Child,profile_preset_picker=cycle(profile_presets),Child,button("Apply preset",PF_PRESET),End,Child,ColGroup(2),Child,label("Name"),Child,profile_name=entry(64),
     Child,label("Type"),Child,profile_kind=cycle(kinds),Child,label("Show in launcher"),Child,profile_visible=cycle(yesno),
     Child,label("Model"),Child,profile_model=entry(128),
+    Child,label("Proxy account"),Child,profile_route=entry(32),
     Child,label("Effort"),Child,profile_effort_group=VGroup,MUIA_Group_PageMode,TRUE,
         Child,profile_effort_codex=cycle(codex_efforts),Child,profile_effort_claude=cycle(claude_efforts),
         Child,profile_effort_default=cycle(default_efforts),End,
@@ -442,7 +445,7 @@ static Object *build_profiles_window(void)
     Child,VGroup,InnerSpacing(8,8),Child,label("\33bNative command environment"),Child,label("One NAME=value per line. Values apply only to the launched worker and its children."),
     Child,editor(&profile_env,0),Child,label("Native commands have ordinary AmigaDOS access.\nmacOS Keychain roles, Docker and desktop sandbox rules are not available.\nAgent file tools access task C/H and ARexx. Read-only disables builds and execution."),End,
     Child,VGroup,InnerSpacing(8,8),Child,ColGroup(2),Child,label("Report API token usage"),Child,profile_usage=cycle(yesno),End,
-    Child,label("\33bAgent state"),Child,label("The native worker reports Running, completion and failure in the task list.\nBuild / CLI contains its output. Cancel requests an orderly stop.\nAPI usage reports actual input/output tokens for each response when supplied.\nSubscription plan quotas and total context-window capacity are not reported.\nProvider-specific host hooks and live YOLO switching are not exposed.\nExplicit Amiga lifecycle scripts are configured under Launch / Sessions.\nNative CLI consoles open their own console; their lifetime is not tracked here."),Child,HVSpace,End,
+    Child,label("\33bAgent state"),Child,label("The native worker reports Running, completion and failure in the task list.\nBuild log contains its output. Cancel requests an orderly stop.\nAPI usage reports actual input/output tokens for each response when supplied.\nLast reported usage appears in the status bar. Missing values stay unknown.\nProvider-specific host hooks and live YOLO switching are not exposed.\nExplicit Amiga lifecycle scripts are configured under Launch / Sessions.\nNative CLI consoles open their own console; their lifetime is not tracked here."),Child,HVSpace,End,
     Child,VGroup,InnerSpacing(8,8),Child,label("Profile default instructions (maximum 1023 bytes)"),Child,editor(&profile_instructions_editor,0),
     Child,label("Used by API / host agents on each turn, including resumed conversations.\nThe current task takes precedence. Tiny and script profiles do not use this field."),End,End,
     Child,profile_info=label(""),End,End,

@@ -7,6 +7,7 @@
  * Original Termic and dependency credits remain in README.md and their notices.
  */
 #include "native.h"
+#include "conversation.h"
 #include "profiles.h"
 #include "messages.h"
 #include <dos/var.h>
@@ -477,6 +478,8 @@ static int run_profile(void)
     if(!r || !profiles_load(r) || (i=profile_selected(r))<0) {
         puts("Agent profile missing or invalid."); free(r); return 20;
     }
+    worker_chat=chat_read("");
+    if(!worker_chat){puts("Invalid conversation selection. Reselect a chat in Termic.");free(r);return 20;}
     p=&r->items[i];
     {cJSON *images=attachments_load("");int supported=images && (!cJSON_GetArraySize(images) || p->kind==5 || p->kind==6);
      cJSON_Delete(images);if(!supported){puts("Invalid/unsupported task images. Choose Codex or Claude, or remove the attachments.");free(r);return 20;}}
@@ -520,7 +523,10 @@ int main(int argc, char **argv)
     char portname[40];
     unsigned long hash = 5381;
     const char *p;
-    const char *path = termic_default_project(1), *action = argc > 1 ? argv[1] : "--agent";
+    const char *path = termic_default_project(1), *action;
+    if(!app_args(&argc,&argv))return 20;
+    action=argc>1?argv[1]:"--agent";
+    if(APP_NAMED)path=app_profile.starter;
     if (argc == 2 && !strcmp(argv[1], "--version"))
     {
         puts(version_tag + 7);
@@ -542,6 +548,8 @@ int main(int argc, char **argv)
         strcmp(action, "--rexx") && strcmp(action, "--python") && strcmp(action,"--instructions") && strcmp(action,"--host-git") && strcmp(action,"--pi-job") &&
         strcmp(action,"--branches") && strcmp(action,"--branch") && strcmp(action,"--checkout"))
         return 20;
+    if(APP_NAMED && (strncmp(path,app_profile.projects,strlen(app_profile.projects)) ||
+       path[strlen(app_profile.projects)]!='/' || strstr(path,"//")))return 20;
     lock = Lock((STRPTR)path, ACCESS_READ);
     if (!lock)
         return 20;

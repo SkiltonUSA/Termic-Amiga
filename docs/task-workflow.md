@@ -17,6 +17,8 @@ use the buttons. A drop saves the task state; it never starts a job. Working
 accepts only real running jobs. Queued/running tasks reject state changes,
 and a failed save leaves the task in its previous column.
 
+Timed and recurring runs are available through [Scheduled work](scheduled-work.md).
+
 ## Persistent queue
 
 **Right Amiga J** opens Queue. Add the current agent instruction or build,
@@ -86,7 +88,7 @@ C/H, Python and ARexx receive syntax colours, including a delayed refresh after
 editing. Recolouring preserves text, cursor, dirty status and Undo. It waits
 while text is selected. Saving always exports plain source.
 
-Build / CLI lists recognized compiler locations below the output. Double-click
+Build log lists recognized compiler locations below the output. Double-click
 a VBCC or GCC-style diagnostic to open its source file at that line. Paths must
 remain inside the task; unsupported diagnostic formats remain in the log.
 
@@ -212,3 +214,22 @@ Selected. Double-click opens details, including name, task instructions, AI
 profile and per-task model. Renaming retains paths and queue identity.
 See [the interface guide](amiga-interface.md) for GitHub preparation on the Pi,
 model persistence, validation and recovery.
+
+## Independent child agents in the development build
+
+Choose **Task > New child agent** on an idle task, or use Quick Open.
+Choose a name, profile, model and instruction. Creation saves the parent
+and copies supported source into an independent task under the same Workspace.
+The child starts with YOLO off, a new conversation and no remote operation.
+Review its instructions before starting the agent. Source files and logs are
+independent. Edits do not flow back automatically.
+
+Related tasks appear as tabs above Agent activity. Select **+** for a child
+of the current tab. Switching uses the standard save check. An unsuccessful
+save leaves the current task selected. **x** dismisses the tab strip without
+stopping jobs or deleting tasks. Up to four related tasks stay visible at a
+time. Older tasks remain in the Workspace tree. The strip is session-local.
+**Task > Open parent task** restores the link from a child after restart.
+The parent must still be an active entry in the same Workspace. Hidden,
+archived or trashed tasks need restoring first. Each tab is a separate
+source-copy task. This does not share one editable checkout across agents.

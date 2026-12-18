@@ -109,6 +109,14 @@ int main(void) {
  /* Local tools never call inference or run source text as instructions. */
  assert(tiny_local("  /help\n")==1);
  assert(tiny_local("/remember Use MUI 5")==1);
+ assert(mkdir(".chat2",0700)==0);
+ worker_chat=2;
+ assert(tiny_local("/remember Isolated note")==1);
+ text=tiny_handoff_text("Check scope");assert(text && strstr(text,"Isolated note") && !strstr(text,"Use MUI 5"));free(text);
+ assert(tiny_local("/forget")==1);
+ text=read_text(".chat2/transcript.txt",65536);assert(text && !strstr(text,"Use MUI 5"));free(text);
+ worker_chat=1;
+ text=tiny_handoff_text("Check scope");assert(text && !strstr(text,"Isolated note") && strstr(text,"Use MUI 5"));free(text);
  assert(tiny_local("/files")==1);
  assert(tiny_local("/read main.c")==1);
  assert(tiny_local("/read ../outside.c")==-1);

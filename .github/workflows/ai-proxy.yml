@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/proxy/**'
       - 'scripts/amiga/*relay*'
+      - 'scripts/amiga/host_accounts.py'
       - 'scripts/amiga/*git_service*'
       - 'scripts/amiga/test_*.py'
       - 'scripts/pi/gateway_advertise.py'

@@ -1,11 +1,14 @@
 @DATABASE Termic.guide
 @INDEX Index
 @NODE MAIN "Termic Amiga - User Guide"
-@{b}Termic Amiga 0.2.7 Beta@{ub}
-Current source: offline Tiny and integrated Processors tab.
-Native MUI development workspace for AmigaOS 3.2 / 68020+.
+@{b}Termic Amiga 0.2.8 Beta@{ub}
+Start with a local program. Add an agent or the Pi when you need one.
 
   @{"Getting started" LINK Start}
+  @{"First build: run the counter" LINK FirstBuild}
+  @{"Try Tiny without a network" LINK FirstTiny}
+  @{"Choose a chat, task or child agent" LINK ChooseTask}
+  @{"Read task status and recover work" LINK Status}
   @{"Installation" LINK Install}
   @{"Workspaces and tasks" LINK Projects}
   @{"Source editor" LINK Editor}
@@ -23,10 +26,13 @@ Native MUI development workspace for AmigaOS 3.2 / 68020+.
   @{"Workbench launchers" LINK Workbench}
   @{"Version and credits" LINK About}
   @{"Agent profiles" LINK Profiles}
+  @{"Agent hooks and forks" LINK AgentLifecycle}
+  @{"Images and second opinions" LINK AgentImages}
   @{"MCP and CLI access" LINK MCP}
   @{"Codex on Mac" LINK Codex}
   @{"Prompts" LINK Prompts}
   @{"Kanban and queue" LINK TaskFlow}
+  @{"Scheduled work" LINK Schedules}
   @{"Follow-up messages and recovery" LINK Messages}
   @{"Review and notes" LINK ReviewNotes}
   @{"Branches and worktrees" LINK HostGit}
@@ -43,10 +49,24 @@ The topic selector and Open button provide another way to follow links.
 Find and Find next search the displayed chapter. Escape closes help.
 Resize the window as needed; small windows have native scrollbars.
 The same file can also be opened separately in MultiView.
-This manual does not execute commands. Type examples in an Amiga Shell.
+Examples are plain text. Each walkthrough says where to type.
 @ENDNODE
 
 @NODE Start "Getting started"
+First time here? Open the Termic-Amiga drawer and double-click Termic Amiga.
+Choose the panels and colours in Getting started. Finish saves your choices.
+If Termic cannot open, check @{"Installation" LINK Install} first.
+
+  @{"Build the supplied example" LINK FirstBuild}
+  @{"Ask Tiny about a file" LINK FirstTiny}
+  @{"Connect a coding agent" LINK Codex}
+  @{"Find a command or shortcut" LINK Menus}
+
+@{b}Find your way around@{ub}
+Click a menu heading once. The top magnifier opens Quick Open. Enter a
+filename or start with > to find an action. The magnifier below the
+editor searches the open file. Its down arrow moves to the next match.
+
 Termic opens maximized on Workbench using MUI 5 native window controls.
 Use the title-bar zoom gadget to switch to a smaller window, and press
 it again to fill Workbench. Unsaved code and task instructions stay intact.
@@ -54,18 +74,22 @@ Drag the title to move the smaller window; use the lower-right sizing
 gadget to resize it. A fresh launch starts maximized; iconifying and
 reopening within the same session keeps your chosen size.
 Closing saves the workspace first.
-Native MUI tabs choose Agent, Editor, Build / CLI, Changes, Settings and Processors.
+Native MUI tabs choose Agent, Editor, Build log, Changes, Settings and Processors.
 A compact selector also offers Workspace, Files and CLI panes.
+The heading shows your Workspace and task. Hover over it for the full path.
+During a session, Termic remembers the file and cursor for up to eight
+recent tasks. It reads the file again when you return. If the file is
+no longer listed, the editor opens main.c. Closing Termic clears these positions.
 Hover over an icon for its action name.
-The source editor and Files retain light text on black.
-
-1. Open the Termic-Amiga drawer and double-click Termic Amiga.
-2. Choose + below Workspace. Enter a name, optional GitHub address,
-   AI agent/model and description, then choose Create.
-3. Select main.c in Files, or press F2 for the Editor.
-4. Edit the program and press F8 (or Right-Amiga-S) to save.
-5. Press F6 to build. Read the diagnostics in Build / CLI.
-6. After a successful build, press F7 to run Program.
+Settings > Getting started sets the initial layout and Dark or Light
+editor colours. Finish saves the choice. Colours apply at the next launch.
+Later asks again next launch. Upgrades with a saved Workspace skip setup.
+An unrecognised layout is kept on quit. Finish replaces it.
+View toggles the side panels. Drag splitters to adjust sizes. A normal quit
+remembers the layout. View > Reset panel sizes restores both panels.
+View > Refresh status samples CPU type, free Fast RAM and proxy heartbeat.
+The bar shows job count and last reported usage. Hover for the full text.
+Missing provider measurements are unknown. The bar does not poll the Pi.
 
 A project is now called a Workspace. Bold Workspace rows start with >
 (collapsed) or < (expanded). Click the arrow to expand/collapse. Tasks are
@@ -93,6 +117,113 @@ You can build and edit locally without a cloud account. Direct API agents requir
 Codex on Mac uses the Mac's ChatGPT sign-in through the relay. Review generated changes before running them.
 
 Next: @{"Workspaces" LINK Projects}  @{"Editor" LINK Editor}  @{"Build" LINK Build}
+@ENDNODE
+
+@NODE FirstBuild "First build: run the counter"
+You need the installed native compiler. This exercise needs no agent,
+network account or Pi. Use a new Workspace to keep the example separate.
+
+@{b}1. Make a local Workspace@{ub}
+Choose Workspace > New Workspace. Enter CounterLab, leave the GitHub
+address blank and choose Create. Expand CounterLab with > and select
+Main workspace. Check the heading before editing.
+
+@{b}2. Give the example a new title@{ub}
+Open main.c in Files. Press F2 for the Editor. In the Find field below
+the code, enter Termic Project and press Return. Change just the text
+between the quotation marks to My Counter. Press F8 to save.
+
+@{b}3. Build@{ub}
+Press F6 or click the hammer. Open Build log to check the result.
+If the build fails, double-click a diagnostic, correct the source,
+save and build again. Run can still start an older successful build.
+
+@{b}4. Run and check@{ub}
+After a successful build, press F7 or click the triangle. Look for
+My Counter. Choose Increment twice, then Reset. The count returns to
+zero. Choose Quit in the counter window to return to Termic.
+
+Try the [+] after CounterLab to make a task copy for your next edit.
+  @{"Editor and file tabs" LINK Editor}
+  @{"Build commands and diagnostics" LINK Build}
+  @{"Troubleshooting" LINK Trouble}
+  @{"Contents" LINK MAIN}
+@ENDNODE
+
+@NODE FirstTiny "Try Tiny without a network"
+This exercise reads a local file. It does not change your code.
+
+1. Open the task with main.c, save it and select Agent.
+2. Choose Tiny 2.1 beneath Task instructions. Enter /files in Task
+   instructions and choose Task > Start Agent. Read the file list in
+   activity. Use this field for Tiny commands, not the CLI.
+3. Replace the instructions with /read main.c and start the agent again.
+   If your task uses a different filename, use the name from /files.
+4. Try /docs yolo for local help. Use /help for the command list.
+
+A slash command uses the installed tools. A question without a slash
+uses the small offline model. For a coding job, choose a proxy profile
+and review the active task and permissions before sending anything.
+
+  @{"Tiny memory, editing and handoff" LINK TINY}
+  @{"Set up a host coding agent" LINK Codex}
+  @{"Contents" LINK MAIN}
+@ENDNODE
+
+@NODE ChooseTask "Choose a chat, task or child agent"
+@{b}Another question about the same files@{ub}
+Finish jobs and queued messages first. Choose Chat 1 to 4 on Agent.
+Each chat remembers its own conversation. An edit in one changes the
+files seen by every chat in this task.
+
+@{b}Try a different solution without changing the original@{ub}
+Save the file and finish any active Shell. Click [+] after the Workspace
+name for a task copy. To keep a parent link instead, choose Task >
+New child agent. Select a profile and write the instructions. Check the
+new task heading and choose Task > Start Agent when ready.
+
+@{b}Compare results@{ub}
+When both tasks are idle, open Task > Compare agents. Read the saved
+transcripts. Keep current or Use selected records the winner and opens
+that task. Neither action merges source. Check View > Review agent edits
+and build the chosen version before marking it Done.
+
+@{b}Run the same brief on multiple copies@{ub}
+Use View > Task queue > Broadcast. Select two or more profiles for Race.
+The first successful task requests a stop for the other copies. Success
+does not grade the code. Leave Race off to inspect all completed results.
+
+  @{"Workspaces and tasks" LINK Projects}
+  @{"Queue and parallel work" LINK TaskFlow}
+  @{"Edits and notes" LINK ReviewNotes}
+  @{"Contents" LINK MAIN}
+@ENDNODE
+
+@NODE Status "Read task status and recover work"
+@{b}Where did my task go?@{ub}
+Open View > Kanban board. Working means a job is active. A completed
+agent job waits in Review. Inspect the edits and run your checks before
+choosing Task > Mark Done. Dragging a card never starts an agent.
+
+@{b}A queued task has not started@{ub}
+Open View > Task queue. Check the first pending entry and the Parallel
+work setting. After a restart, inspect active jobs before Resume.
+Pause holds new work. Stop requests cancellation of a running job.
+
+@{b}No proxy signal@{ub}
+Choose View > Refresh status. The bar reports the last proxy heartbeat.
+Check the Mac or Windows proxy and the paired gateway before sending
+a new request. An unknown usage figure is not a zero balance.
+
+@{b}A connection failed during an action@{ub}
+Read Agent activity and Build log first. Check Tools > Recovery before
+retrying. Verify the files and job state. A disconnected client may
+have missed a successful write or build. Do not resend it blindly.
+
+  @{"Recovery and follow-ups" LINK Messages}
+  @{"Gateway and pairing" LINK MCP}
+  @{"Troubleshooting" LINK Trouble}
+  @{"Contents" LINK MAIN}
 @ENDNODE
 
 @NODE Install "Installation and dependencies"
@@ -145,6 +276,21 @@ its captured parent/selected task into an independent Tasks drawer.
 Names derive from the title, with numeric suffixes for duplicates. Existing
 names can be edited by double-click or Workspace/Task > Edit. Files do not
 move when renamed. Git internals, credentials and sessions are not copied.
+Task > New child agent copies saved source to an independent task. Choose
+its profile and instructions. Start it separately. YOLO starts off. The
+Agent page shows up to four related tabs. [Running] marks active workers.
++ adds a child, x hides the tabs
+and leaves tasks intact. Task > Open parent task restores a link on demand.
+The Workspace tree keeps all the tasks. Edits do not merge automatically.
+Task > Compare agents shows saved chats for two tasks in this Workspace.
+Keep current or Use selected records the winner and opens its task.
+Both source copies remain. To compare fresh output, reopen after the jobs end.
+
+The Chat selector switches among four histories in the same task.
+Chat 1 retains existing sessions. Each chat has its own Tiny memory,
+transcript and provider sessions. Source, task instructions and job logs
+are shared. Finish queued work and pause timed messages before switching.
+
 Workspace > Open... imports supported source from an existing drawer,
 leaving the original drawer unchanged.
 
@@ -203,8 +349,32 @@ See @{"Build" LINK Build}, @{"Agent" LINK Agent} and @{"Backup" LINK Storage}.
 @ENDNODE
 
 @NODE Editor "Source editor"
-Select .c, .h, .txt or .md files in the Files pane. Create file uses the
-filename field; use a simple name with one of these extensions.
+Right Amiga / opens Quick Open. Enter part of a filename or type > and
+an action name. Return or double-click opens the selected match.
+Edit > Complete identifier extends a prefix of two or more characters
+from this file. It inserts only the part shared by all longer matches.
+Open another file to show the tabs. Right Amiga W closes the active tab.
+Switching saves changes first. Each task remembers up to four files and
+cursor positions. The least recently visited file leaves the strip first.
+Up to eight tasks are remembered until exit.
+
+Files lists source and guidance paths alphabetically and highlights the
+open file. Double-click the highlighted file to return to the editor.
+Refresh files rescans the drawer and keeps your position if the list is
+unchanged. Create file accepts .c, .h, .rs, .toml, Cargo.lock, .py,
+.rexx, .rx, .txt, .md, .html, .htm and .svg names.
+
+View > Source preview opens a snapshot of the current Markdown, HTML or
+SVG file. Quick Open also lists Source preview. An asterisk marks a
+snapshot of unsaved text. Keep editing and click Refresh to see the
+active file again. Close leaves the editor and file unchanged.
+
+The HTML reader shows text, headings, lists, quotes and preformatted
+lines. It runs no scripts and loads no external content. SVG preview
+fits simple shapes and paths in the window. Complex graphics may be
+incomplete. Neither preview requires the Pi or an Internet connection.
+The 32 KiB source limit applies. HTML and SVG are editor-only formats.
+They are outside the agent file list and automatic Pi source transfer.
 
 C and header files have syntax colours on a black editor background.
 Colours update after typing without replacing the text or undo history.
@@ -220,7 +390,13 @@ Menu actions target the focused text editor, including task instructions
 and read-only logs (Copy only). Click in the intended text before editing.
 String fields use their normal MUI editing keys. Unavailable editor menu
 commands are ghosted. Find (magnifier) searches from the start; Find Next
-(down arrow) finds a later hit. Hover over an icon for its action name.
+(down arrow) moves to the next match. Return in the search field does the
+same. The search wraps to the first match after the last one.
+The heading shows your Workspace and task. Hover over it for the full path.
+During a session, Termic remembers the file and cursor for up to eight
+recent tasks. It reads the file again when you return. If the file is
+no longer listed, the editor opens main.c. Closing Termic clears these positions.
+Hover over an icon for its action name.
 
 Source files have a 32 KiB limit. Files containing literal ESC bytes or
 unreadable/binary/oversize content are not editable. Instructions have an
@@ -229,7 +405,8 @@ unreadable/binary/oversize content are not editable. Instructions have an
 Edit > Find in workspace (Right Amiga F) searches source and named guidance
 files in the selected project/task workspace, including subdirectories.
 Search is case-insensitive, reports one result per matching line, and opens
-that line with Open or a double-click. Stop/Close cancels scanning. Switching
+that line with Open or a double-click. The first match is selected for you.
+Stop keeps the results collected so far. Close cancels scanning. Switching
 workspaces requires a new search. Limits: 128 matching lines, 4096 directory
 entries, eight directory levels and 32 KiB per file. Binary files, links,
 logs, task state, SDK/Tools and nested Tasks are excluded. Skips and limits
@@ -240,7 +417,9 @@ See @{"Prompts and instructions" LINK Prompts}, @{"Clipboard" LINK Sharing} and 
 
 @NODE Build "Build and run"
 Build (F6 or Right-Amiga-B) saves pending edits and invokes the native
-worker in the selected workspace. Diagnostics appear in Build / CLI.
+worker in the selected workspace. Diagnostics appear in Build log.
+Double-click a diagnostic to jump to its file and line. The list keeps
+your selection as new output arrives.
 The default command compiles main.c with VBCC.
 
 Settings contains a per-workspace build command. For several sources:
@@ -266,6 +445,10 @@ The black CLI pane below Files runs a persistent AmigaDOS Shell. Click in it
 and type commands or interactive replies. Return sends a line. The separate
 command field sends to the same session. Shell variables and CD changes stay
 in that session. Switching tasks preserves their independent Shell sessions.
+Click the pane to give it keyboard focus. A blinking underline marks the
+insertion point when the Shell requests input. It pauses while you select
+text or read earlier output. The command field and Task instructions also
+show a blinking cursor when focused. The cursor is never part of copied text.
 Up/down recall command history; left/right and backspace edit a cooked line.
 Raw programs receive keys directly. Right-Amiga-C copies selected output.
 Edit > Paste sends clipboard text (up to 1024 bytes); larger pastes are refused
@@ -288,7 +471,21 @@ available locally when the Pi or internet is unavailable.
 Resize the pane or window to change the terminal viewport. Pi terminal size
 reports follow the viewport. Scrollback is bounded to 128 rows. Narrowing the
 pane clips the right side of existing rows; new output uses the new width.
-Agent and build logs remain in Activity and Build / CLI, separate from Shell.
+Scroll back or select text to hold the displayed history while output arrives.
+Return to the bottom or type to show the latest output again.
+Agent and build logs remain in Activity and Build log, separate from Shell.
+Console updates replace changed text spans inside one batched MUI update.
+
+RAM:TermicCache holds disposable file catalogues and recent log snapshots.
+Each running Termic uses up to eight 256 KiB slots (2 MiB total cache data),
+plus its active display buffers. Directory metadata is checked before reuse;
+Refresh always rescans. Use Refresh after external changes if needed.
+Unchanged logs are not reread; growing job logs are read from the last offset
+with prefix checks. Replaced or truncated logs are reloaded.
+Saved logs, source, tasks and recovery files remain on disk. A missing or
+unavailable RAM cache falls back to disk. Large snapshots are not cached,
+and cache writes leave at least 1 MiB free. Normal exit removes the cache;
+rebooting clears any cache left after a crash. No saved log depends on RAM.
 
 Stop or Ctrl-C interrupts this Shell's current program. Shift-F10 targets the
 Shell when its pane/field has focus, otherwise the current agent/build job.
@@ -381,8 +578,26 @@ See @{"Preferences" LINK Prefs}, @{"Troubleshooting" LINK Trouble} and @{"Limits
 @ENDNODE
 
 @NODE Prefs "Application preferences"
+Settings > Application profiles separates work and personal settings.
+Pick a name or type up to 20 letters, digits, - or _ starting with a
+letter. Choose Use next launch. Save your work, quit and reopen Termic.
+Choose default to return to your original settings and workspaces.
+Named profiles keep their own Projects drawer under Termic:Profiles,
+plus separate agent settings, prompts, queues, schedules and layout.
+They share the machine and its services. Run one profile at a time.
+
+With an idle task and the updated Pi worker, choose Layout and colours
+or Keyboard shortcuts. Sync uses the active profile, not the next one.
+Publish saves this selection in Git on the Pi. To import it on another
+installation with the same profile name, Fetch and wait for completion.
+Reopen the dialog, select the same category and review the Pi revision.
+Apply replaces that selection and keeps the prior saved file as .bak.
+Reopen for colour changes. If the Pi copy changed, Fetch and Apply it
+before editing and publishing again. No API keys or prompts are sent.
+
 Open Settings > Preferences or press F5. Set the cloud model, optional
 API key and project drawer. The key field is always blank when restored.
+Only default allows changing the project drawer.
 The project drawer accepts letters, digits, colon, slash, underscore and
 hyphen. Restart Termic after changing the project drawer.
 
@@ -408,13 +623,20 @@ Settings > MUI Settings... opens MUI's appearance editor.
 Helvetica 13 controls and Courier 13 source text match the reference UI.
 Missing disk fonts fall back to the corresponding MUI font roles. Framed
 groups and labelled fields organize preferences. MUI supplies colours,
-window controls and gadget styling. Source text retains the black background
-and readable syntax palette. System preferences are not changed.
+window controls and gadget styling. Choose Dark or Light under Settings >
+Getting started. Restart to apply colours. Workbench colours stay unchanged.
 
-Preset files and SETTINGS ToolTypes/CLI overrides are not implemented.
+For agent presets, see @{"Agents and scripts" LINK Profiles}. Arbitrary
+SETTINGS ToolTypes and CLI overrides are unsupported.
 @ENDNODE
 
 @NODE Menus "Menus and keyboard shortcuts"
+The main window keeps all seven menu headings visible. Left-click a
+heading and choose a command. Escape cancels. The magnifier on the
+toolbar opens Quick Open. Save, Build, Run and Stop sit beside it.
+In wide windows the outer buttons toggle the two side panels. In compact
+windows the controls move below the headings. Hover for full tab names.
+
 Activate Termic and hold the right mouse button to show its menus in the
 screen title bar, as in MiamiDX. Move onto a heading and release over a
 command to choose it. Release outside the menus to cancel.
@@ -434,23 +656,26 @@ In MUI Settings > Menus, choose Global menus / Appearance:
 on screen titlebar, or like system menus for the system appearance.
 These are Termic appearance settings; global Workbench settings stay intact.
 
-Workspace: New Workspace..., Edit Workspace..., Open... (source import),
-           Save, Hide, Archive, Delete..., About..., Iconify, Quit.
-Edit: Cut, Copy, Paste, Erase, Select All, Undo, Redo.
-Task: New Task..., Edit Task..., Mark Done, Hide, Archive, Delete...,
-           Build, Run, Start Agent, Cancel Job,
-           Git Status, Git Diff.
-View: Agent, Editor, Build / CLI, Changes, Activity / processes...
-Tools: Git branches and worktrees..., Pi / A314 jobs..., Pi console...,
-       Pi Rust..., Task image attachments..., Process Monitor..., Recovery.
-Process Monitor is also available from View > Activity / processes... .
-Right Amiga I opens Activity. See @{"Process monitor" LINK activitymonitor}.
-Settings: Preferences, MUI Settings..., Save Settings, Use Settings,
-          Cancel Edits (the last three apply while Settings is open).
-Help: Contents... opens this manual in the native MUI 5 help window.
-      Keyboard shortcuts opens the black reference of active bindings.
+@{b}Which menu do I need?@{ub}
+Workspace creates or imports source, saves, organises and closes work.
+Edit searches source and opens Quick Open and Pi code navigation.
+Task starts or stops a job, manages child agents and schedules work.
+View switches pages, panels, the queue, notes and change review.
+Tools opens Git, repository groups, the live mirror, Pi jobs, A314
+Network, Rust, task images, Process Monitor and Recovery.
+Settings holds setup, application profiles, prompts, agents, MCP and MUI.
+Help opens Contents or Keyboard shortcuts.
+
+  @{"Choosing a task or chat" LINK ChooseTask}
+  @{"Git, groups and Pi worktrees" LINK HostGit}
+  @{"Process monitor" LINK activitymonitor}
+  @{"Settings and profiles" LINK Prefs}
+  @{"Status and recovery" LINK Status}
 
 @{"Prompt library and project instructions" LINK Prompts}
+Right Amiga / opens Quick Open. Right Amiga W closes the active file tab.
+In instructions or history, Ctrl P opens Quick Open, Ctrl Alt M changes
+chat and Ctrl Alt W or F toggles the side panels. Remap in Shortcuts.
 Right Amiga F opens Find in workspace; Right Amiga U opens Review agent edits.
 Right Amiga T opens Follow-up messages; Right Amiga D opens Recovery.
 Right Amiga P opens Prompts; Right Amiga K opens keyboard shortcuts.
@@ -477,10 +702,10 @@ Right-Amiga + N New Workspace     O Open/import    S Save
 Right-Amiga + X Cut             C Copy           V Paste
 Right-Amiga + Z Undo            Q Quit           B Build
 Right-Amiga + R Run             , Preferences
-Right-Amiga + 1 Agent           2 Editor         3 Build / CLI
+Right-Amiga + 1 Agent           2 Editor         3 Build log
 Right-Amiga + 4 Changes
 
-F1 Agent; F2 Editor; F3 Build / CLI; F4 Changes; F5 Settings.
+F1 Agent; F2 Editor; F3 Build log; F4 Changes; F5 Settings.
 F6 Build; F7 Run; F8 Save; F9 New task; F10 Quit.
 Shift-F1 Start agent; Shift-F2 New filename; Shift-F3 Shell field;
 Shift-F4 Commit field; Shift-F5 Git init; Shift-F6 Git status;
@@ -590,7 +815,7 @@ MultiView and the AmigaGuide datatype are needed only for external viewing.
 Cannot save: check free space, protection, file size and active jobs.
 Never overwrite the original with the explanatory read-only error text.
 
-Build fails: inspect Build / CLI, VBCC setup and the workspace command.
+Build fails: inspect Build log, VBCC setup and the workspace command.
 It must write Program.new. The previous successful Program is retained.
 
 Git fails: check long-filename support, AmiSSL runtime and Git identity.
@@ -629,13 +854,13 @@ The embedded CLI has interactive Shell/REPL input; Pi Linux uses an A314 PTY.
 It is a bounded terminal with partial ANSI support, not a full xterm.
 Task copies are source snapshots, not native Amiga Git worktrees.
 Host profiles provide buffered live response text, worktrees and PR controls.
-The queue supports independent workers and broadcast task copies. Host proxy
-requests stay serial; race mode is not implemented.
+The queue supports independent workers and races on broadcast copies.
+Host concurrency depends on proxy capacity. See @{"Queue" LINK TaskFlow}.
 Classic AmigaOS has no process isolation: review code before running it.
 @ENDNODE
 
 @NODE About "Version, support and credits"
-Termic Amiga 0.2.7 Beta. Native version source: Source/version.h.
+Termic Amiga 0.2.8 Beta. Native version source: Source/version.h.
 Workspace > About... and the About toolbar button show version and credits.
 AmigaDOS can inspect all three executable version tags:
 
@@ -661,19 +886,41 @@ https://wiki.amigaos.net/wiki/UI_Style_Guide_Data_Sharing
 @ENDNODE
 
 @NODE Index "Alphabetical index"
-  @{"About / version" LINK About}       @{"Agent / API key" LINK Agent}
-  @{"AmigaDOS" LINK Shell}              @{"Backups" LINK Storage}
-  @{"Build command" LINK Build}         @{"Cancel / busy jobs" LINK Trouble}
-  @{"Clipboard / IFF" LINK Sharing}      @{"Colours" LINK Editor}
-  @{"Dependencies" LINK Install}        @{"Git" LINK Git}
-  @{"Help / navigation" LINK MAIN}      @{"Import" LINK Projects}
-  @{"Installation" LINK Install}        @{"Keyboard" LINK Menus}
-  @{"Limits" LINK Limits}               @{"MagicMenu" LINK Menus}
-  @{"Preferences" LINK Prefs}           @{"Workspaces / tasks" LINK Projects}
-  @{"Run" LINK Build}                   @{"Save / Use / Cancel" LINK Prefs}
-  @{"Source editing" LINK Editor}       @{"Storage" LINK Storage}
+  @{"A314 / Pi jobs" LINK HostGit}
+  @{"About / version" LINK About}
+  @{"Agent / API key" LINK Agent}
+  @{"Agent comparison" LINK ChooseTask}
+  @{"AmigaDOS" LINK Shell}
+  @{"Backups" LINK Storage}
+  @{"Build command" LINK Build}
+  @{"Build the counter" LINK FirstBuild}
+  @{"Cancel / busy jobs" LINK Trouble}
+  @{"Chat or child agent" LINK ChooseTask}
+  @{"Choose a chat, task or child agent" LINK ChooseTask}
+  @{"Clipboard / IFF" LINK Sharing}
+  @{"Colours" LINK Editor}
+  @{"Dependencies" LINK Install}
+  @{"First build: run the counter" LINK FirstBuild}
+  @{"Git" LINK Git}
+  @{"Help / navigation" LINK MAIN}
+  @{"Import" LINK Projects}
+  @{"Installation" LINK Install}
+  @{"Keyboard" LINK Menus}
+  @{"Limits" LINK Limits}
+  @{"MagicMenu" LINK Menus}
+  @{"Offline tutorial" LINK FirstTiny}
+  @{"Preferences" LINK Prefs}
+  @{"Queue and status" LINK Status}
+  @{"Read task status and recover work" LINK Status}
+  @{"Run" LINK Build}
+  @{"Save / Use / Cancel" LINK Prefs}
+  @{"Source editing" LINK Editor}
+  @{"Storage" LINK Storage}
   @{"ToolsDaemon / Workbench" LINK Workbench}
-  @{"Troubleshooting" LINK Trouble}     @{"ZZ9000" LINK Limits}
+  @{"Troubleshooting" LINK Trouble}
+  @{"Try Tiny without a network" LINK FirstTiny}
+  @{"Workspaces / tasks" LINK Projects}
+  @{"ZZ9000" LINK Limits}
 @ENDNODE
 
 @NODE Profiles "Agents, CLI and scripts"
@@ -708,7 +955,11 @@ switch, API step limit (1-32) and output token limit (256-16384).
 The launcher shows YOLO Off or YOLO On. On adds the native profile's YOLO
 arguments; API and proxy profiles ignore this toggle. Native arguments
 use AmigaDOS syntax. API sessions are separated by task and profile.
-New conversation resets the selected profile's session.
+New conversation resets the active chat's selected provider session.
+Proxy account is an optional alias set up on the host. Leave it empty for
+the usual login. Duplicate a profile and choose another configured alias
+for another login. Ollama and LM Studio aliases are text only. Set the
+model explicitly and leave effort at Default. Sign in on the host only.
 
 General > Apply preset changes the profile draft: Review is read only,
 Balanced coding permits 16 tool calls at Medium effort, and Deep coding
@@ -747,6 +998,12 @@ In a Shell, a local MCP client can start:
 One JSON-RPC message is read/written per line. Scripts can instead use:
   Termic:TermicMCP --request request.json --reply reply.json
 
+Direct commands and the connector use default unless you select a
+profile. For work, enable native tools in that profile and use:
+  Termic:TermicMCP --profile work --stdio
+Pass --profile work to mcp_bridge.py for the same Workspace list.
+Changing the next launch profile does not redirect connected clients.
+
 Clients on another computer use scripts/amiga/mcp_bridge.py from the
 repository and a Python environment with the mcp package. The connector
 uses the existing Amiga-MCP gateway on port 55110, through its DevBench
@@ -776,14 +1033,16 @@ automatic provider configuration remain unavailable. See docs/mcp-pairing.md.
 
 Routines: project_list, task_list, task_new, task_status, task_send,
 task_stop, task_result, task_log, task_build, agent_list, file_read,
-file_write, scratchpad_write, scratchpad_read and scratchpad_list.
+file_write, scratchpad_write, scratchpad_read, scratchpad_list,
+schedule_list and schedule_report. Pass project for the list and project
+plus id (a decimal string) for the report. Both are read-only.
 
 Task routines take project and task drawer IDs. task_new copies sources
 without launching an agent. task_send starts a direct API profile.
 Writes require idle MCP-created tasks that are not selected in the editor.
 File tools edit task C/H files and read named project guidance; keys and arbitrary shell commands
 are not exposed. Scratchpads live in .scratchpads, excluded from new-task
-Git tracking. Read them through MCP; there is no scratchpad editor tab yet.
+Git tracking. Right Amiga L opens the scratchpad editor.
 
 The task list refreshes on native MCP/worker notifications without reloading
 the current editor. See docs/agents-and-mcp.md in the repository for the
@@ -793,6 +1052,10 @@ client configuration example and protocol compatibility details.
 @ENDNODE
 
 @NODE Prompts "Prompts and project instructions"
+Enter short labels such as C, Build or Review in Labels. Find matches
+any part of a title or label regardless of case. Clear Find to reorder.
+Labelling an unedited default keeps it eligible for shipped text updates.
+
 Open Prompts beside the composer, Settings > Prompts, or Right Amiga P.
 The 17 defaults come from desktop Termic, with Amiga tool-limit guidance.
 Review, Deep review, Write tests, Security review, Explain the changes,
@@ -832,7 +1095,8 @@ No API key or sign-in token is copied to the Amiga.
 
 Open Termic AI Proxy on macOS or Windows 11. The proxy connects automatically
 when opened. Its window provides Start, Stop, Sign in and connection status.
-Install the provider CLI and keep the existing DevBench MCP bridge running.
+Install the provider CLI on the host. Use the existing gateway on port
+55110, either locally or through the paired Pi adapter. See @{"MCP" LINK MCP}.
 The proxy is not the serial bridge. Closing it requests an orderly stop.
 No login item or system startup service is installed.
 
@@ -842,14 +1106,16 @@ Enter a supported Model identifier, or leave it blank for the host default.
 The on Mac profile names also work with a Windows proxy.
 Choose read-only or edit/build/run access. API steps / relay calls limits
 native tool calls. Token/usage and CLI fields do not apply to proxy profiles.
-Provider subscription access and usage limits still apply.
+The status bar shows context tokens and rate limit use if reported by the
+provider. No percentage is estimated from prompt size. Provider subscription
+access and usage limits still apply.
 
 The relay provides C/H/ARexx files, backup saves, native builds/execution
 and live hardware queries. Project guidance
 is included. Responses appear progressively in the transcript while generated.
 The proxy combines small text chunks; bridge speed affects update frequency.
-Tool start and return markers show the current activity. Build / CLI and the
-Build / CLI page show native tool activity without waiting for the whole agent turn.
+Tool start and return markers show the current activity. The Build log
+shows native tool activity while the agent runs.
 Replies wrap to the transcript width without changing the saved text.
 Updated host proxies and workers negotiate alternating reply files to
 avoid shell cleanup for each message. Older peers remain compatible.
@@ -898,8 +1164,8 @@ tasks cannot move; failed saves leave the previous state intact.
 
 Right Amiga J opens the queue. Add agent instructions or builds, reorder
 pending rows, remove rows or clear finished history. Parallel work permits
-one to four independent workers (default one). Host proxy requests stay
-serial. A blocked head entry waits; later entries are not moved ahead.
+one to four independent workers (default one). Proxy capacity can limit
+parallel work. A blocked head entry waits; later entries are not moved ahead.
 A failure pauses new launches; active jobs can finish. Resume continues without retrying the failed
 entry. Re-add a failed task explicitly to retry it. Pause prevents the next
 launch; use Stop for active work. Queued tasks are reserved against edits.
@@ -910,7 +1176,7 @@ They are never replayed automatically. Up to 64 queue entries are retained.
 
 Queue > Broadcast... copies the saved idle source task for each selected
 agent profile. Shift-click selects several profiles. Enter a shared prompt,
-then Queue copies. Each copy has separate source, instructions and history;
+then Queue copies. For Race, see @{"Compare copies" LINK ChooseTask}. Each copy has separate source, instructions and history;
 YOLO is off. Dispatch pauses so you can inspect the copies before Resume.
 A partial storage failure reports how many copies were queued. Inspect any
 unfinished copies before retrying. Broadcast does not start jobs by itself.
@@ -927,8 +1193,8 @@ Messages keep the task's saved profile, model and read-only/resume settings.
 Changing these settings before dispatch pauses the entry for inspection.
 
 Resume enables delivery in arrival order, one message at a time. The first
-message waits until its workspace and a worker slot are free. Host relay
-requests remain serial. Pause prevents new launches; Stop cancels active work.
+message waits until its workspace and a worker slot are free. Delivery waits
+for proxy capacity. Pause prevents new launches; Stop cancels active work.
 Up to 16 messages of 4096 bytes are retained. Clear sent removes history.
 CLI, ARexx and script profiles are not message targets. Tiny local commands
 work; model inference still needs one short question, up to 72 ASCII bytes.
@@ -973,13 +1239,18 @@ editors, MCP file writes or ARexx/program side effects. Use Git diff for
 those. Resolving edits does not automatically mark a task Done.
 
 Right Amiga L opens scratchpads. Name a note with letters, digits, - or _,
-choose New note, edit and Save. Notes share .scratchpads storage with MCP.
+choose New note, edit and Save. Pick Task, Workspace or All Workspaces.
+Preview shows Markdown headings, [ ] and [x] tasks, quoted lines and code
+between triple backticks. Edit returns to the original text and cursor.
+Preview does not save or open links. Switching notes still saves changes.
+MCP shares task notes. A notification reloads an unchanged open task note.
+If another writer changed your note, copy your edits before Refresh.
 Switching notes and closing save changes. A failed save keeps notes open.
 Each note is limited to 32 KiB; busy/queued tasks cannot save notes.
 
 C/H, Python and ARexx have live lexical colours. Recolouring preserves Undo
-and waits while text is selected. Compiler locations below Build / CLI
-output open source at the reported line on double-click.
+and waits while text is selected. Compiler locations below Build log
+output open source at the reported line and column on double-click.
 The run_python agent tool executes task .py files with native MicroPython.
 
 @{"Task board" LINK TaskFlow}  @{"Source editor" LINK Editor}
@@ -1002,6 +1273,57 @@ Fork requires an updated proxy. Unsupported providers cannot silently ignore it.
 @ENDNODE
 
 @NODE HostGit "Git branches and Pi worktrees"
+After Changes, Open GitHub issues or Open GitHub pull requests finishes,
+reopen Review / GitHub. Double-click a result or choose Use selection.
+Check the prepared patch or number before choosing Run selected.
+Draft task opens an editable task from a GitHub result. Review external
+text before using it as instructions. Create copies the current task's saved
+sources into a new task with automatic approval off. Git sync and agent
+execution are separate actions. Cancel leaves the task list unchanged.
+
+Tools > Live mirror previews a task in its parent Workspace on the Pi.
+Use Worktree status to create both Pi checkouts for the same GitHub
+repository. Sync Amiga edits to the task first. Select the task and
+choose Start. Closing the window keeps the mirror running. Use Status
+to see progress in the Build log. Only one mirror runs on the Pi.
+The worker checks for task changes every five seconds when idle.
+Keep the preview read-only. Direct edits can pause updates. Choose
+Stop from the task or Workspace to restore the original checkout.
+The log shows where the preview was kept. Restarting the Pi worker
+also restores the original. No changes are sent back automatically.
+
+Tools > Repository group opens the group led by the active task. Choose
+a Workspace and task, then Link task. In small windows use the page
+selector. Double-click a Workspace to list its tasks. Double-click a task
+to link it and return to Group members. Link up to eight tasks including
+the lead. Select a member and Set a unique optional port for reference.
+Enter a shared brief. Select text to copy it into individual instructions.
+Termic never sends the brief to agents automatically or starts a server.
+
+Save keeps links and notes in the lead drawer. Open member switches to
+its own source files. Member Git opens that member's branch controls.
+Open and reports also save the group. Cancel discards unsaved changes.
+Unlink leaves sources and branches alone. After restarting, open the
+lead task to return to its group.
+
+Find on Pi searches the last Pi index for each member. Run Index task in
+each member first. Git status and Diff read the live Pi checkouts. Diff
+uses tracked changes against HEAD. Review results in Build log. A missing
+snapshot or checkout is reported per member. No files are synchronised.
+Git writes apply only to the selected task.
+
+Select a coding profile on the Agent tab. In Pi reports, Queue copies
+creates one isolated task per member. Each gets that profile, a shared
+brief, names, ports and its own role. The first copy holds the new group.
+Review all queued jobs before Resume. Existing pending jobs can also run.
+The copies start with YOLO off. Check partial copies after a save failure.
+
+In Pi reports choose GitHub, then Refresh on Pi. Reopen from the same
+task after completion. The dashboard shows up to five open issues and
+five reviews per member. Check the UTC time. Filtering is local. Member
+Git opens the selected task. Set up its Pi checkout with Worktree status
+first. Refresh reads GitHub and never posts or merges changes.
+
 Right Amiga G opens branches and worktrees. List/Create/Switch, Changes
 status/diff/commit and Prepare Pi all use the configured Pi repository.
 Enter repository, task branch and base here first. No forced checkout is used.
@@ -1034,6 +1356,66 @@ Set upstream configures an optional GitHub remote for Fetch, Diff and Merge base
 Origin remains the push destination. Push branch publishes existing Pi commits.
 Merge PR confirms, verifies the PR matches the current Pi commit and requests
 normal GitHub merging. Review and satisfy checks first; no admin bypass is used.
+
+Review / GitHub opens selective Pi staging and review commands. Save the
+repository with Worktree status first. Prepare copies saved Amiga sources to
+the Pi without committing; the existing baseline/conflict checks still apply.
+Stage/Unstage selects one repository-relative file. Unstage preserves edits.
+For manual selection paste a single-file unified diff (headers included, up to
+4096 characters). Stale patches fail without changing the index.
+Commit staged files asks first and leaves unstaged edits intact. It never pushes.
+Prepare needs a clean Pi checkout: finish its edits before another snapshot.
+History shows 40 commits. Compare accepts two branch names or commit IDs.
+Conflicts lists unresolved files. Resolve using ours/theirs replaces and stages
+the selected conflict after confirmation. Commit refuses unresolved conflicts.
+GitHub issues/PRs lists 40 open entries. Enter a number for issue comments or
+PR checks/reviews. The Pi formats replies for Activity. No comment or
+GitHub write is submitted. These commands require the updated Pi worker's
+Git review capability. The AI proxy is not needed for these Pi jobs.
+
+@{b}Tools > A314 Network@{ub}
+Select TermicA314, A314Eth, A314Nic or A314. Start adds that Roadshow
+interface. Refresh shows the Amiga address. Stop asks for confirmation and
+checks for active TCP clients, including the MCP bridge. Finish transfers
+before stopping. Close leaves the connection alone.
+
+Profiles use a314eth.device. Termic checks Program/Config before
+DEVS:NetInterfaces. For manual TF4060 setup, copy Tools/Pi/TermicA314
+from Program into Program/Config after checking the addresses. Start can
+load the TF4060 portable driver assignments. Other boards need their own
+drivers. If no reply arrives, check Shell Status before trying again.
+Start checks for competing Roadshow commands and other live addresses
+on the configured static A314 subnet. Wait for setup to finish and
+choose Refresh if busy. PI0:, Pi jobs and boot scripts are independent.
+
+Index the task in Tools > Pi / A314 jobs. Search using Text, Definition,
+References, Outline (blank for all) or Name prefix. Double-click a matching
+Build log location to open its line and column. Symbols use source patterns
+and may include comments or prototypes. Search or Return uses the previous
+snapshot. Index + search combines both steps. In Edit or Quick Open, use
+Find definition on Pi or Find references on Pi at the cursor. Both commands
+send the saved snapshot. Check Python on Pi compiles saved Python files
+without executing them. The Build log shows the first compiler error per
+file. These checks use Pi Python syntax. Use the matching Pi worker.
+C symbols (clangd) takes a relative .c or .h filename, for example main.c.
+For a definition enter main.c:2:25 (line 2, column 25). Edit > C definition
+(clangd) uses the cursor and sends saved files. Double-click a location in
+Build log. The Pi checks that file and included headers using C99 defaults.
+With the NDK installed on the Pi, a system definition shows its header and
+line. For project flags save termic-clang.txt in the task root. Put one
+option per line, for example -Iinc, -DDEBUG=1 or -std=c11. Re-index after
+changes. These options affect lookup only. Native builds still use vbcc.
+Look up uses the previous index.
+The Pi caches eight results. Changing the source or headers refreshes them.
+If clangd is unavailable, use Outline. Re-index to include saved changes.
+Git status (live) reads the current Pi checkout, even after closing Termic.
+Python (live) checks tracked .py files in that checkout for syntax errors,
+including saved Pi edits. It never runs the scripts. Untracked files are
+excluded. Use Worktree status first. Check now runs with no upload or fetch.
+Select a mode, any required query and interval. Schedule check replaces
+this task's recurring Pi job. Report retrieves its last result. Stop check
+disables future runs. Other checks use the last indexed snapshot even when
+Termic is closed. It cannot see unsaved edits or build Amiga code by itself.
 
 Tools > Pi / A314 jobs opens status, indexing, snapshot search, HTTPS download
 with required SHA256, and ZIP/tar extraction. Downloads stay on the Pi for
@@ -1110,7 +1492,7 @@ Disconnects retain ownership; reconnect A314 rather than replaying the job.
 Snapshot limits: 128 files, 32 KiB per file, 256 KiB total. Hidden Cargo
 configuration and unsupported/binary files are not transferred.
 
-@{"Pi and A314" LINK HostGit}  @{"Contents" LINK Main}
+@{"Pi and A314" LINK HostGit}  @{"Contents" LINK MAIN}
 @ENDNODE
 
 @NODE activitymonitor "Activity / Process Monitor"
@@ -1259,4 +1641,49 @@ limit each. Stop cancels the child. This option is off by default.
 Start a new Codex conversation after enabling it for an older conversation.
 Independent child editing or subagent terminals are not provided.
 @{"Hooks and session forks" LINK AgentLifecycle}
+@ENDNODE
+
+@NODE Schedules "Scheduled work"
+For a saved schedule summary run Termic:TermicMCP --schedules Demo
+using the Workspace drawer name in place of Demo. Add the decimal ID
+to select one schedule. To create a paused entry, save a JSON file like
+@{b}RAM:build.json@{ub} with a future time, then use the Shell commands below.
+Replace 3 with the returned schedule ID.
+{"project":"Demo","name":"Build","action":"build","due_local":"2027-01-04 09:15"}
+Termic:TermicMCP --schedule create RAM:build.json
+Termic:TermicMCP --schedule enable Demo 3
+Termic:TermicMCP --schedule pause Demo 3
+Termic:TermicMCP --schedule delete Demo 3
+Keep Termic open. Review the profile and instructions before enabling.
+MCP schedule_create and schedule_pause cannot enable or delete entries.
+Delete needs a paused, idle schedule and this dialog closed. If a change
+is unconfirmed, inspect the list before retrying.
+
+Task > Scheduled work runs timed tasks while Termic is open. Times use the
+Amiga local clock. Choose New from a saved Workspace or task; enter a name,
+a future YYYY-MM-DD HH:MM time, repeat interval, action and instruction.
+
+New agent task and New build task create a separate source copy for every run.
+Message this task sends to the existing task without replacing task.txt.
+Agent runs use the chosen profile's saved settings at dispatch. New task
+copies have YOLO off; messages keep their target task's execution settings.
+
+Save leaves the schedule paused. Enable permits automatic runs. Once,
+Hourly, Daily, Weekdays and Weekly are available. Pause stops future runs;
+use Last task and its Stop control to interrupt an active run.
+Report shows the outcome and task path. Reports remain under the Workspace's
+.schedules drawer; transcripts and job.log stay in their task drawers.
+
+At most 16 schedules and 4096 instruction bytes per schedule are supported.
+Busy tasks or unsaved source/instructions defer dispatch. The normal worker
+and proxy limits apply. One overdue slot runs on return; missed repeats are
+skipped. Check the Amiga clock: there is no separate timezone/DST service.
+
+A saved claim precedes every launch. An uncertain run is never replayed.
+Interrupted monitoring becomes Needs attention and pauses that schedule.
+Inspect the task and Recovery, then set a future time, Save and Enable.
+Removing a schedule preserves its tasks and reports. Definitions and claims
+are stored in Config/schedules.json, with a backup, on persistent storage.
+
+See @{"Queue" LINK TaskFlow}, @{"Messages" LINK Messages} and @{"Recovery" LINK Messages}.
 @ENDNODE

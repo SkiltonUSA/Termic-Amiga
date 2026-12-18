@@ -3,15 +3,27 @@
 #ifndef TERMIC_PI_JOBS_H
 #define TERMIC_PI_JOBS_H
 #include "pi_reply.h"
+#include "settings_exchange.h"
 #include "pi_git_config.h"
 #include "pi_transfer.h"
+/* Keep a hit for another repository out of this editor's diagnostics. */
+static void pi_group_lines(const char *text)
+{
+    while(*text){
+        const char *end=strchr(text,'\n');
+        if(!end)end=text+strlen(text);
+        if(text!=end){fputs("[Group] ",stdout);fwrite(text,1,end-text,stdout);}
+        putchar('\n');
+        text=*end?end+1:end;
+    }
+}
 static int pi_run(const char *request_file,int git_request)
 {
     char *root=NULL,*raw=NULL,*listing=NULL,*name,*next,*body,*wire=NULL;
     char workspace[384],id[32],path[512],pending[512],response[512],cancel[512],progress[512];
     cJSON *input=NULL,*job=NULL,*files=NULL,*reply=NULL,*field;BPTR lock;const char *rust_operation=NULL;
     struct DateStamp stamp;unsigned long seconds;unsigned count=0,total=0,ticks=0;unsigned long progress_end=0;
-    int result=20,stopping=0,announced=0,attempt,alive=0,transfer=0,rust=0,is_rust=0;double heartbeat=0;
+    int result=20,stopping=0,announced=0,attempt,alive=0,transfer=0,git_review=0,navigation=0,index_search=0,live_checks=0,groups=0,mirror=0,settings=0,is_settings=0,plans=0,rust=0,is_rust=0;double heartbeat=0;
     if(git_request && !pit_recover()){puts("Resolve the pending Pi import before another Git operation.");goto done;}
     root=read_preference("pi-root.txt",384);
     if(!root){root=malloc(32);if(root)strcpy(root,"PI0:Termic/jobs");}
@@ -31,6 +43,14 @@ static int pi_run(const char *request_file,int git_request)
         field=reply?cJSON_GetObjectItem(reply,"protocol"):NULL;
         if(!cJSON_IsNumber(field) || field->valuedouble!=1){cJSON_Delete(reply);reply=NULL;break;}
         field=cJSON_GetObjectItem(reply,"git_transfer");transfer=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"git_review");git_review=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"navigation");navigation=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"index_search");index_search=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"live_checks");live_checks=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"settings");settings=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"mirror");mirror=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"groups");groups=cJSON_IsNumber(field) && field->valueint==1;
+        field=cJSON_GetObjectItem(reply,"plans");plans=cJSON_IsNumber(field) && field->valueint==1;
         field=cJSON_GetObjectItem(reply,"rust");rust=cJSON_IsNumber(field) && field->valueint==1;
         field=cJSON_GetObjectItem(reply,"time");
         if(cJSON_IsNumber(field) && field->valuedouble>0) {
@@ -60,10 +80,37 @@ static int pi_run(const char *request_file,int git_request)
     if(IoErr()!=ERROR_OBJECT_NOT_FOUND)goto done;
     job=cJSON_CreateObject();files=cJSON_CreateObject();if(!job || !files)goto done;
     cJSON_AddNumberToObject(job,"protocol",1);cJSON_AddStringToObject(job,"id",id);
-    cJSON_AddStringToObject(job,"workspace",workspace);
     field=cJSON_GetObjectItem(input,"action");
     if(!cJSON_IsString(field)){puts("Pi job action missing.");goto done;}
     cJSON_AddStringToObject(job,"action",git_request?"git":field->valuestring);
+    if(git_request && pi_git_review(field->valuestring) && !git_review){puts("Update the Pi worker: Git review capability is required.");goto done;}
+    if(!git_request && !strcmp(field->valuestring,"navigate") && !navigation){puts("Update the Pi worker and index the task before using symbol navigation.");goto done;}
+    is_settings=!git_request && !strcmp(field->valuestring,"settings");
+    /* Settings are profile-wide. Keep task paths out of the shared queue. */
+    cJSON_AddStringToObject(job,"workspace",is_settings?"TermicUI":workspace);
+    if(is_settings){
+        cJSON *opts=cJSON_GetObjectItem(input,"options");
+        if(!settings){puts("Update the Pi worker for UI settings sync.");goto done;}
+        if(!ui_matches(opts,ui_field(opts,"scope"))){puts("Settings profile mismatch.");goto done;}
+    }
+    if(!git_request && !mirror && !strcmp(field->valuestring,"mirror")){
+        puts("Update the Pi worker to use Live mirror.");goto done;
+    }
+    if(!git_request && !groups && !strcmp(field->valuestring,"group")){
+        puts("Update the Pi worker before requesting repository group reports.");goto done;
+    }
+    if(!git_request && !plans && !strncmp(field->valuestring,"plan-",5)){
+        puts("Update the Pi worker to enable background checks.");goto done;
+    }
+    if(!git_request) {
+        const char *mode=cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(input,"options"),"mode"));
+        if(!live_checks && mode && (!strcmp(mode,"git-python") || !strcmp(mode,"git-status"))){
+            puts("Update the Pi worker before using live checkout checks.");goto done;
+        }
+        if(!index_search && (!strcmp(field->valuestring,"index-search") || (mode && !strcmp(mode,"python")))){
+            puts("Update the Pi worker to use Index + search or Python checks.");goto done;
+        }
+    }
     is_rust=!git_request && !strcmp(field->valuestring,"rust");
     if(is_rust && !rust){puts("Update the Pi worker: Rust capability is required.");goto done;}
     if(is_rust) {
@@ -71,7 +118,7 @@ static int pi_run(const char *request_file,int git_request)
         if(!rust_operation || (strcmp(rust_operation,"status") && strcmp(rust_operation,"build") &&
            strcmp(rust_operation,"test") && strcmp(rust_operation,"run"))) {puts("Invalid Pi Rust operation.");goto done;}
     }
-    if((git_request && pi_git_snapshot(field->valuestring)) || (!git_request && !strcmp(field->valuestring,"index")) ||
+    if((git_request && pi_git_snapshot(field->valuestring)) || (!git_request && (!strcmp(field->valuestring,"index") || !strcmp(field->valuestring,"index-search"))) ||
        (is_rust && strcmp(rust_operation,"status"))) {
         listing=list_project_sources();if(!listing)goto done;
         name=listing;
@@ -81,7 +128,7 @@ static int pi_run(const char *request_file,int git_request)
                 if(++count>128 || !project_source_allowed(name)){puts("Pi snapshot contains too many or unsupported sources.");goto done;}
                 body=read_text(name,SOURCE_LIMIT);if(!body)goto done;
                 total+=strlen(body);if(total>262144){free(body);puts("Pi source snapshot exceeds 256 KiB.");goto done;}
-                cJSON_AddStringToObject(files,name,body);free(body);
+                if(!cJSON_AddStringToObject(files,name,body)){free(body);goto done;}free(body);
             }
             if(!next)break;name=next;
         }
@@ -111,13 +158,40 @@ static int pi_run(const char *request_file,int git_request)
             reply=cJSON_Parse(raw);free(raw);raw=NULL;
             {int rc=pi_reply(reply,id,&body);
              if(rc>=0) {
-                result=stopping?20:rc;printf("%s%s\n",is_rust?"[Pi completion]\n":"",body);
+                result=stopping?20:rc;
+                if(!result && is_settings){
+                    cJSON *opts=cJSON_GetObjectItem(job,"options");
+                    if(!ui_record(opts,body)){puts("Cannot confirm sync. Fetch again to check Pi settings.");result=20;}
+                    else puts(!strcmp(ui_field(opts,"operation"),"fetch")?
+                        "Fetched. Reopen Application profiles to review and apply.":"Settings saved to Git on the Pi.");
+                }
+                else if(!strcmp(cJSON_GetObjectItem(job,"action")->valuestring,"group")){
+                    cJSON *opts=cJSON_GetObjectItem(job,"options"),*snapshot=cJSON_GetObjectItem(reply,"dashboard");
+                    const char *mode=ui_field(opts,"mode");
+                    if(!result && mode && !strcmp(mode,"github") &&
+                       (!cJSON_Compare(cJSON_GetObjectItem(snapshot,"members"),cJSON_GetObjectItem(opts,"members"),1) ||
+                        !cJSON_IsArray(cJSON_GetObjectItem(snapshot,"rows")) || !pit_save(".group-review",snapshot))){
+                        puts("Dashboard not updated. Check the Pi worker and local storage.");result=20;
+                    }else pi_group_lines(body);
+                }
+                else printf("%s%s\n",is_rust?"[Pi completion]\n":"",body);
                 if(is_rust)save_text(".command.log",body,65536);
                 if(!result && git_request) {
                     cJSON *options=cJSON_GetObjectItem(job,"options"),*repo=cJSON_GetObjectItem(options,"repository"),
                         *branch=cJSON_GetObjectItem(options,"branch"),*operation=cJSON_GetObjectItem(options,"action"),
                         *remote_repo=cJSON_GetObjectItem(reply,"repository"),*remote_branch=cJSON_GetObjectItem(reply,"branch"),
                         *payload=cJSON_GetObjectItem(reply,!strcmp(operation->valuestring,"pull")?"transfer":"baseline");
+                    cJSON *rows=cJSON_GetObjectItem(reply,"review_rows");
+                    if(cJSON_IsArray(rows)) {
+                        cJSON *saved=cJSON_CreateObject();
+                        cJSON_AddStringToObject(saved,"repository",repo->valuestring);
+                        cJSON_AddStringToObject(saved,"branch",branch->valuestring);
+                        cJSON_AddItemToObject(saved,"rows",cJSON_DetachItemFromObject(reply,"review_rows"));
+                        if(!pit_save(".host-git-review",saved))puts("Could not save Git review list.");
+                        else puts("Open Git > Review / GitHub to select results.");
+                        cJSON_Delete(saved);
+                    } else if(strcmp(operation->valuestring,"issue") && strcmp(operation->valuestring,"pull-review"))
+                        DeleteFile((STRPTR)".host-git-review");
                     if(!strcmp(operation->valuestring,"pull") || pi_git_snapshot(operation->valuestring)) {
                         if(!cJSON_IsString(remote_repo) || !cJSON_IsString(remote_branch) ||
                            strcmp(repo->valuestring,remote_repo->valuestring) || strcmp(branch->valuestring,remote_branch->valuestring) || !pit_map(payload,0))result=20;

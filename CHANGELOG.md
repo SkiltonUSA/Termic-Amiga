@@ -1,5 +1,28 @@
 # Termic Amiga changelog
 
+## [0.2.8-beta] - 2026-12-18
+
+Use permanent menus, compare agent tasks and review GitHub work across repositories.
+
+### Features
+
+- Add a first-build walkthrough, an offline Tiny exercise and help with task state and recovery.
+- Keep menus visible at compact sizes. Add Quick Open, file tabs, panel controls, input cursors, colour presets and setup.
+- Separate conversations and child tasks, compare results and configure proxy account aliases. Add local text chat through Ollama and LM Studio.
+- Schedule builds and messages, inspect job reports, and keep separate application profiles.
+- Add Pi code navigation, Git review, repository groups, a read-only GitHub dashboard and scheduled Pi checks.
+
+### Improvements
+
+- Show Workspace and task names above the editor. Hover for the full drawer path.
+- Restore the last file and cursor for up to eight tasks per session.
+- Update one visible task row on status changes and avoid scanning sibling
+  tasks on every selection. The Build log tab now matches the compact selector.
+
+- Added Tools → A314 Network and a shortcut in Pi utilities. Start, refresh or
+  stop one Roadshow A314 interface after Workbench loads. Stop checks for
+  connected TCP clients. See [setup](docs/a314.md#start-and-stop-a314-ethernet).
+
 ## [0.2.7-beta] - 2026-12-07
 
 Identify the updated Amiga build and include reviewed proxy reliability fixes.

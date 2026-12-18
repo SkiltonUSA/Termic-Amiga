@@ -15,9 +15,43 @@ class NativeProtocolTests(unittest.TestCase):
         # These standalone MUI fixtures create the embedded timer even when
         # the Processors page stays hidden. A dead task must not own its reply port.
         for name in ('test_profile_options_window.c', 'test_effort_window.c',
-                     'test_guide_window.c', 'test_gateway_pair_window.c', 'test_navigation_window.c', 'test_visibility_window.c', 'test_workspace_form_window.c'):
+                     'test_guide_window.c', 'test_gateway_pair_window.c', 'test_navigation_window.c', 'test_visibility_window.c', 'test_workspace_form_window.c', 'test_schedule_window.c', 'test_git_review_window.c'):
             source=(SOURCE/'tests'/name).read_text()
             self.assertLess(source.index('termic_monitor_close();'), source.index('MUI_DisposeObject(app)'))
+
+    def test_repository_group(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'repository-group'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-Wno-deprecated-declarations', '-fsanitize=address,undefined',
+                            str(SOURCE/'tests/test_repository_group.c'),
+                            str(SOURCE/'vendor/cJSON.c'), '-o', str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
+
+    def test_application_profiles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory)/'application'
+            subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations',
+                            '-fsanitize=address,undefined','-DTERMIC_CONFIG="default/"','-DTERMIC_ENV="env/"',
+                            *[str(SOURCE/f) for f in ('tests/test_app_profile.c','profiles.c','files.c',
+                                                      'workspace.c','vendor/cJSON.c')],'-o',str(binary)],check=True)
+            subprocess.run([str(binary)],cwd=directory,check=True)
+
+    def test_scratchpad_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'preview'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-fsanitize=address,undefined', str(SOURCE/'tests/test_note_preview.c'),
+                            '-o', str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
+
+    def test_source_preview(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'preview'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-fsanitize=address,undefined', str(SOURCE/'tests/test_source_preview.c'),
+                            '-o', str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
 
     def test_workspace_form_validation(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -26,6 +60,14 @@ class NativeProtocolTests(unittest.TestCase):
                 '-fsanitize=address,undefined', str(SOURCE/'tests/test_workspace_form.c'),
                 '-o',str(binary)],check=True)
             subprocess.run([str(binary)],check=True)
+
+    def test_a314_network(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / "a314-network"
+            subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                            "-fsanitize=address,undefined", str(SOURCE/"tests/test_a314_network.c"),
+                            "-o", str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
 
     def test_navigation_filters(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -86,6 +128,23 @@ class NativeProtocolTests(unittest.TestCase):
                 str(SOURCE/'tests/test_cli_terminal.c'), '-o', str(binary)], check=True)
             subprocess.run([str(binary)], check=True)
 
+    def test_schedule(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'schedule'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror', '-Wno-deprecated-declarations',
+                '-fsanitize=address,undefined',
+                *[str(SOURCE/f) for f in ('tests/test_schedule.c','files.c','workspace.c','vendor/cJSON.c')],
+                '-o', str(binary)], check=True)
+            subprocess.run([str(binary)], cwd=directory, check=True)
+
+    def test_view_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary = Path(directory) / 'view-cache'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                '-fsanitize=address,undefined', str(SOURCE/'tests/test_view_cache.c'),
+                '-o', str(binary)], check=True)
+            subprocess.run([str(binary)], cwd=directory, check=True)
+
     def test_cli_console(self):
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / 'cli-console'
@@ -114,6 +173,15 @@ class NativeProtocolTests(unittest.TestCase):
                 result=subprocess.check_output([str(binary),str(data)],text=True)
                 self.assertEqual(result.strip(),f'{zlib.crc32(raw):08x} {len(raw)} {data}')
             self.assertEqual(subprocess.run([str(binary),str(work/'absent')]).returncode,20)
+
+    def test_editor_tabs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            binary=Path(directory)/'editor_tabs'
+            subprocess.run(['cc','-std=c99','-Wall','-Wextra','-Werror',
+                '-fsanitize=address,undefined','-I',str(SOURCE),
+                *[str(SOURCE/f) for f in ['workspace.c','tests/test_editor_tabs.c']],
+                '-o',str(binary)],check=True)
+            subprocess.run([str(binary)],cwd=directory,check=True)
 
     def test_diagnostics(self):
         with tempfile.TemporaryDirectory() as directory:

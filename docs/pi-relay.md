@@ -112,8 +112,11 @@ have unit coverage; physical Windows 11 execution remains to be validated.
 
 `scripts/pi/TermicA314` is an optional Roadshow interface configuration for the
 TF4060 ROM device. Its example addresses must be checked for conflicts first.
-After the temporary interface has passed testing, install it as
-`DEVS:NetInterfaces/TermicA314`. Inspect `S:Network-Startup` first: a standard
+For manual startup in the development build, use
+[Tools → A314 Network](a314.md#start-and-stop-a314-ethernet) and place the
+profile in `Program/Config/TermicA314`. For automatic startup only, first
+test driver availability during boot. Inspect `S:Network-Startup` before
+placing the file in `DEVS:NetInterfaces/TermicA314`. A standard
 Roadshow startup already loads interface files from that directory. If it does,
 no new `S:User-Startup` commands are needed. The configuration supplies no
 default gateway or DNS changes. Remove this one configuration file to undo

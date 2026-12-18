@@ -32,3 +32,17 @@ static void editor_recolour(void)
              MUIA_TextEditor_MetaDataChanged,metadata,MUIA_TextEditor_Quiet,FALSE,TAG_DONE);
     free(styled);
 }
+
+static void complete_identifier(void)
+{
+    char *text,tail[80];int found;
+    if(!source_loaded || value(source,MUIA_TextEditor_ReadOnly) || value(source,MUIA_TextEditor_AreaMarked)){
+        message("Place the cursor after a prefix in an editable file.");return;
+    }
+    workspace_select(1);set(win,MUIA_Window_ActiveObject,source);
+    text=(char *)DoMethod(source,MUIM_TextEditor_ExportText);if(!text)return;
+    found=identifier_tail(text,value(source,MUIA_TextEditor_CursorX),value(source,MUIA_TextEditor_CursorY),tail);
+    FreeVec(text);
+    if(found)DoMethod(source,MUIM_TextEditor_InsertText,tail,MUIV_TextEditor_InsertText_Cursor);
+    else set(status,MUIA_Text_Contents,"No common completion. Type at least two letters at the end of a name.");
+}

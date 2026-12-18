@@ -1,4 +1,5 @@
 #include "native.h"
+#include "conversation.h"
 #include "profiles.h"
 #include "workspace.h"
 #include "relay.h"
@@ -35,6 +36,10 @@ int relay_message(struct RelayState *s,const char *json,char **reply)
         cJSON_Delete(m);return -1;
     }
     s->reply_slot=slot?slot->valueint:-1;
+    if(s->route_required && !s->route_ready && strcmp(kind,"done")){
+        if(!strcmp(kind,"ping") && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m,"route_control")))s->route_ready=1;
+        else {s->append("Named accounts require an updated AI Proxy.\n");cJSON_Delete(m);return -1;}
+    }
     if(s->advice_required && !s->advice_ready && strcmp(kind,"done")) {
         if(!strcmp(kind,"ping") && cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(m,"advice_control")))s->advice_ready=1;
         else {s->append("Second opinions require an updated Mac/Windows AI Proxy.\n");cJSON_Delete(m);return -1;}
@@ -76,7 +81,12 @@ int relay_message(struct RelayState *s,const char *json,char **reply)
     } else if(!strcmp(kind,"done")) {
         text=field(m,"status");
         if(!text || (strcmp(text,"completed") && strcmp(text,"failed") && strcmp(text,"interrupted")))ok=0;
-        else {s->result=!strcmp(text,"completed")?0:20;done=1;}
+        else {
+            const char *u=field(m,"usage");
+            s->result=!strcmp(text,"completed")?0:20;done=1;
+            if(u && strlen(u)<sizeof(s->metric) && strspn(u,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 %/-.,:")==strlen(u))
+                strcpy(s->metric,u);
+        }
     } else ok=0;
     out=cJSON_CreateObject();
     if(out) {
@@ -106,17 +116,17 @@ int relay_message(struct RelayState *s,const char *json,char **reply)
  * GUI can read progress. A full/unreadable transcript is never truncated. */
 int append_transcript(const char *text)
 {
-    char *old=read_text("transcript.txt",RESPONSE_LIMIT),*combined;
+    char *old=read_text(chat_transcript(worker_chat),RESPONSE_LIMIT),*combined;
     size_t n=old?strlen(old):0,m=strlen(text);int ok;BPTR l;
     if(!old) {
-        l=Lock((STRPTR)"transcript.txt",ACCESS_READ);
+        l=Lock((STRPTR)chat_transcript(worker_chat),ACCESS_READ);
         if(l) {UnLock(l);puts("Transcript is unreadable or exceeds 256 KiB.");return 0;}
         if(IoErr()!=ERROR_OBJECT_NOT_FOUND)return 0;
     }
     if(n+m>RESPONSE_LIMIT) {free(old);puts("Transcript limit is 256 KiB. Archive it before sending again.");return 0;}
     combined=malloc(n+m+1);if(!combined) {free(old);return 0;}
     if(n)memcpy(combined,old,n);memcpy(combined+n,text,m+1);
-    ok=save_text("transcript.txt",combined,RESPONSE_LIMIT);
+    ok=save_text(chat_transcript(worker_chat),combined,RESPONSE_LIMIT);
     free(combined);free(old);return ok;
 }
 static int publish(const char *path,const char *text)
@@ -183,24 +193,27 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
         (unsigned long)stamp.ds_Days*86400UL+(unsigned long)stamp.ds_Minute*60UL+stamp.ds_Tick/TICKS_PER_SECOND,
         (unsigned long)(stamp.ds_Tick%TICKS_PER_SECOND));
     sprintf(in,RELAY "%s.in",s.id);sprintf(out,RELAY "%s.out",s.id);sprintf(stopped,RELAY "%s.stopped",s.id);
-    if(capacity>1)sprintf(request_path,RELAY "%s.req",s.id);
+    /* Legacy proxies ignore .acc. They must never submit a named request
+       through whichever default account happens to be signed in. */
+    if(!host_git && *p->route)sprintf(request_path,RELAY "%s.acc",s.id);
+    else if(capacity>1)sprintf(request_path,RELAY "%s.req",s.id);
     else strcpy(request_path,RELAY "request.json");
-    if(capacity>1 || cJSON_GetArraySize(images)) {
+    if(capacity>1 || (!host_git && *p->route) || cJSON_GetArraySize(images)) {
         l=Lock((STRPTR)request_path,ACCESS_READ);
         if(l){UnLock(l);puts("Relay ID already exists; keep the earlier receipt and retry later.");goto end;}
         if(IoErr()!=ERROR_OBJECT_NOT_FOUND)goto end;
     }
-    profile_session(p,s.session);s.readonly=p->readonly;s.limit=p->steps;
+    {char leaf[64];profile_session(p,leaf);chat_file(s.session,sizeof(s.session),"",worker_chat,leaf);}s.readonly=p->readonly;s.limit=p->steps;
     s.append=append_transcript;
     {char *heading=malloc(strlen(task)+80);int ok;
-     if(!heading)goto end;sprintf(heading,"\nTask (%s on Mac):\n%s\n\n",host_git?"Git service":profile_provider(p->kind),task);
+     if(!heading)goto end;sprintf(heading,"\nTask (%s via proxy):\n%s\n\n",host_git?"Git service":*p->route?p->route:profile_provider(p->kind),task);
      ok=s.append(heading);free(heading);
      if(!ok) {puts("Cannot update task transcript.");goto end;}}
 
     request=cJSON_CreateObject();guides=cJSON_CreateArray();
     if(!request || !guides) {puts("Not enough memory for relay request.");goto end;}
-    cJSON_AddNumberToObject(request,"protocol",(capacity>1 || cJSON_GetArraySize(images))?3:host_git?2:p->kind==5?1:2);
-    if(capacity>1 || cJSON_GetArraySize(images)) {
+    cJSON_AddNumberToObject(request,"protocol",(capacity>1 || (!host_git && *p->route) || cJSON_GetArraySize(images))?3:host_git?2:p->kind==5?1:2);
+    if(capacity>1 || (!host_git && *p->route) || cJSON_GetArraySize(images)) {
         l=Lock((STRPTR)"",ACCESS_READ);
         if(!l)goto end;
         i=NameFromLock(l,workspace,sizeof(workspace));UnLock(l);
@@ -208,6 +221,11 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
         cJSON_AddStringToObject(request,"workspace",workspace);
         cJSON_AddStringToObject(request,"profile",p->id);
     }
+    if(!host_git && *p->route){
+        s.route_required=1;
+        cJSON_AddStringToObject(request,"route",p->route);
+    }
+    cJSON_AddNumberToObject(request,"chat",worker_chat);
     cJSON_AddBoolToObject(request,"reply_slots",1);
     cJSON_AddStringToObject(request,"provider",host_git?"git":profile_provider(p->kind));
     cJSON_AddStringToObject(request,"id",s.id);
@@ -254,6 +272,11 @@ static int run_relay_mode(int host_git,const char *profile_id,const char *handof
             else sprintf(out,RELAY "%s.out",s.id);
             if(!publish(out,reply)) {free(reply);break;}
             free(reply);idle=0;done=result;
+            if(done && !host_git){
+                char metric[64];
+                chat_file(metric,sizeof(metric),"",worker_chat,".last-usage");
+                save_text(metric,*s.metric?s.metric:"Usage unavailable",127);
+            }
         } else if(++idle>(s.seq?(s.images_required?3000:1200):600)) {
             puts("Mac relay timed out. Check the Mac relay and MCP bridge, then send again.");break;
         }

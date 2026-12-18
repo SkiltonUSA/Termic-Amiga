@@ -1,6 +1,8 @@
 #include "keymap.h"
 #include <assert.h>
 int main(void) {
+    assert(shortcut_action(0x19,KEY_CTRL,1,0,0)==KEY_PALETTE);
+    assert(shortcut_action(0x32,KEY_CTRL|KEY_ALT,0,1,0)==KEY_CHAT);
     assert(shortcut_action(0x42,0,1,0,0)==KEY_SEND);
     assert(shortcut_action(0x42,KEY_SHIFT,1,0,0)==KEY_MODE);
     assert(shortcut_action(0x42,0,0,0,0)==KEY_NONE);
@@ -42,6 +44,8 @@ int main(void) {
      assert(!shortcut_decode("{}",saved));assert(!shortcut_decode(NULL,saved));
      assert(!shortcut_decode("{\"version\":1,\"bindings\":{}}",saved));
      shortcut_defaults(draft);assert(shortcut_encode(draft,json,sizeof(json)));
+     {char *tail=strstr(json,",\"palette\"");assert(tail);strcpy(tail,"}}");
+      assert(shortcut_decode(json,saved) && !memcmp(saved,draft,sizeof(draft)));}
      strcat(json," trailing");assert(!shortcut_decode(json,saved));
      /* Reject invalid input atomically: keep the last valid map. */
      memcpy(saved,draft,sizeof(draft));assert(!shortcut_decode("{",saved));

@@ -7,6 +7,7 @@ Install the Python `mcp` package in the interpreter used by your MCP client.
 import argparse
 import asyncio
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -15,6 +16,14 @@ from bridge_client import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
 LIMIT = 65536
+
+def native_command(profile):
+    # The profile is a process argument. Never take it from the RPC body.
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,19}', profile):
+        raise argparse.ArgumentTypeError('Expected a profile name of 1 to 20 ASCII characters')
+    name = profile.lower()
+    return 'Termic:TermicMCP' + ('' if name == 'default' else ' --profile ' + name)
+
 
 async def read_request(bridge):
     pending = asyncio.create_task(asyncio.to_thread(sys.stdin.buffer.readline, LIMIT + 2))
@@ -71,7 +80,7 @@ async def main(args):
                         incoming.write_bytes(raw.rstrip(b'\r\n') + b'\n')
                         try:
                             await call('amiga_push_file', {'local_path': str(incoming), 'amiga_path': remote_in})
-                            await call('amiga_run_script', {'script': f'FailAt 10\nStack 262144\nTermic:TermicMCP --request {remote_in} --reply {remote_out}', 'timeout': 15})
+                            await call('amiga_run_script', {'script': f'FailAt 10\nStack 262144\n{args.command} --request {remote_in} --reply {remote_out}', 'timeout': 15})
                             await call('amiga_pull_file', {'amiga_path': remote_out, 'local_path': str(outgoing)})
                             response = json.loads(outgoing.read_bytes())
                             if response.get('id') != request.get('id'):
@@ -89,5 +98,7 @@ async def main(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bridge', default='http://127.0.0.1:55110/mcp')
+    parser.add_argument('--profile', type=native_command, default='default', dest='command',
+                        metavar='NAME', help='Native application profile, fixed for this connector')
     parser.add_argument('--reservation-file', type=Path, help='Private recovery file for this connector instance')
     asyncio.run(main(parser.parse_args()))

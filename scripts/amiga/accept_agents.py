@@ -311,7 +311,7 @@ async def main(args):
                 stdout,stderr=await asyncio.wait_for(child.communicate((''.join(json.dumps(r)+'\n' for r in requests)).encode()),90)
                 assert child.returncode==0,stderr.decode()
                 replies=[json.loads(line) for line in stdout.splitlines()]
-                assert len(replies)==3 and len(replies[1]['result']['tools'])==15,replies
+                assert len(replies)==3 and len(replies[1]['result']['tools'])==19,replies
                 assert not replies[2]['result']['isError'],replies
                 (out/'bridge-replies.json').write_bytes(stdout)
                 if args.providers:

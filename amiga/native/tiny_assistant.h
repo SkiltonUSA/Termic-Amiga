@@ -1,7 +1,15 @@
 /* Local tools around Tiny. Model output is never interpreted as a command. */
 #ifndef TERMIC_TINY_ASSISTANT_H
 #define TERMIC_TINY_ASSISTANT_H
+#include "conversation.h"
 #include "guide_document.h"
+static const char *tiny_memory_file(const char *suffix)
+{
+ static char path[64];
+ snprintf(path,sizeof(path),"%s.tiny-memory.json%s",chat_prefix(worker_chat),suffix);
+ return path;
+}
+
 #include "vendor/cJSON.h"
 #include "change_review.h"
 #define TINY_MEMORY_LIMIT 24576
@@ -17,9 +25,9 @@ static const char *tiny_string(cJSON *o,const char *key)
 }
 static cJSON *tiny_memory(void)
 {
- char *raw=read_text(".tiny-memory.json",TINY_MEMORY_LIMIT);cJSON *m,*a;BPTR l;int i;
+ char *raw=read_text(tiny_memory_file(""),TINY_MEMORY_LIMIT);cJSON *m,*a;BPTR l;int i;
  if(!raw) {
-  l=Lock((STRPTR)".tiny-memory.json",ACCESS_READ);
+  l=Lock((STRPTR)tiny_memory_file(""),ACCESS_READ);
   if(l){UnLock(l);puts("Tiny memory cannot be read. Use /forget to reset it.");return NULL;}
   if(IoErr()!=ERROR_OBJECT_NOT_FOUND)return NULL;
   m=cJSON_CreateObject();if(m)cJSON_AddArrayToObject(m,"turns");return m;
@@ -36,7 +44,7 @@ bad:cJSON_Delete(m);puts("Tiny memory is invalid. Use /forget to reset it.");ret
 }
 static int tiny_save_memory(cJSON *m)
 {
- char *s=cJSON_PrintUnformatted(m);int ok=s && save_text(".tiny-memory.json",s,TINY_MEMORY_LIMIT);free(s);return ok;
+ char *s=cJSON_PrintUnformatted(m);int ok=s && save_text(tiny_memory_file(""),s,TINY_MEMORY_LIMIT);free(s);return ok;
 }
 static int tiny_remember_turn(const char *task,const char *answer)
 {
@@ -214,8 +222,8 @@ static int tiny_local_access(const char *task,int readonly)
   }else {ok=0;answer=tiny_copy("Enter a note; saved notes are limited to 4096 characters.\n",128);}cJSON_Delete(m);
  }
  else if(!strcmp(command,"/forget") && !*arg) {
-  remember=0;ok=save_text(".tiny-memory.json","{\"turns\":[]}",TINY_MEMORY_LIMIT);
-  if(ok){DeleteFile((STRPTR)".tiny-memory.json.bak");DeleteFile((STRPTR)".tiny-memory.json.new");}
+  remember=0;ok=save_text(tiny_memory_file(""),"{\"turns\":[]}",TINY_MEMORY_LIMIT);
+  if(ok){DeleteFile((STRPTR)tiny_memory_file(".bak"));DeleteFile((STRPTR)tiny_memory_file(".new"));}
   answer=tiny_copy(ok?"Tiny memory cleared. The activity transcript is retained.\n":"Cannot clear Tiny memory.\n",128);
  }
  else if(!strcmp(command,"/agents") && !*arg)answer=tiny_agents();
@@ -228,7 +236,7 @@ static int tiny_local_access(const char *task,int readonly)
    printf("Explicit handoff to %s. Sending request and saved Tiny context; target profile permissions apply.\n",r->items[selected].name);
    fflush(stdout);rc=run_relay_handoff(arg,context);
    if(!rc) {
-    char *history=read_text("transcript.txt",RESPONSE_LIMIT);
+    char *history=read_text(chat_transcript(worker_chat),RESPONSE_LIMIT);
     const char *recent=history?history+(strlen(history)>1024?strlen(history)-1024:0):
         "Handoff completed; see the activity transcript for its result.";
     if(!tiny_remember_turn(line,recent))puts("Handoff completed, but Tiny memory could not be updated.");

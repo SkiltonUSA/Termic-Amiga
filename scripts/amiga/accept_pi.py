@@ -11,6 +11,8 @@ sys.path.insert(0,'scripts/amiga')
 from bridge_client import AcceptanceRun,DEFAULT_BRIDGE
 from codex_relay import Bridge
 async def main(args):
+ if args.ndk_check and not args.service:
+  raise ValueError('The NDK check needs the installed Pi service')
  if (args.github_check and not args.service) or (args.expect_github_unavailable and not args.github_check):
   raise ValueError('GitHub checks require --service; an expected refusal also requires --github-check')
  out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -23,6 +25,8 @@ async def main(args):
     raise RuntimeError('Use --service when the persistent Pi worker is active')
    if args.service and not ready:
     raise RuntimeError('Start the Pi service before --service acceptance')
+   if args.ndk_check and not json.loads(ready).get('ndk'):
+    raise RuntimeError('Install the Pi NDK headers and updated worker before --ndk-check')
    await b.shell('MakeDir '+fixture)
    async def put(local,remote):
     await b.call('amiga_push_file',{'local_path':str(Path(local).resolve()),'amiga_path':remote})
@@ -42,8 +46,15 @@ async def main(args):
    else:raise RuntimeError('Pi did not publish readiness')
    records=[]
    (out/'main.c').write_bytes('/* café: PI_INDEX_FIXTURE */\nint main(void) { return 0; }\n'.encode('latin1'))
+   if args.ndk_check:
+    with (out/'main.c').open('ab') as stream:
+     stream.write(b'#ifdef USE_NDK\n#include <exec/types.h>\nULONG answer;\n#endif\n')
+    (out/'termic-clang.txt').write_text('-DUSE_NDK=1\n-std=c99\n')
+    await put(out/'termic-clang.txt',fixture+'/termic-clang.txt')
    await put(out/'main.c',fixture+'/main.c')
    operations=[('status',{},'Pi/A314 worker ready'),('index',{},'Indexed'),('search',{'query':'PI_INDEX_FIXTURE'},'café')]
+   if args.ndk_check:
+    operations.append(('index-search',{'mode':'clangd','query':'main.c:5:2'},'Amiga NDK exec/types.h'))
    if args.github_check:
     operations.append(('github-check',{},'GitHub verification failed' if args.expect_github_unavailable else 'GitHub authenticated request succeeded'))
    for action,options,expected in operations:
@@ -66,6 +77,7 @@ async def main(args):
 if __name__=='__main__':
  parser=argparse.ArgumentParser(description=__doc__)
  parser.add_argument('--service',action='store_true',help='Use the installed Pi service without starting a test worker')
+ parser.add_argument('--ndk-check',action='store_true',help='Look up ULONG with task compiler flags and private Pi NDK headers')
  parser.add_argument('--github-check',action='store_true',help='Also verify read-only authenticated GitHub access on the Pi')
  parser.add_argument('--expect-github-unavailable',action='store_true',help='Verify a failed login/network check is reported with exit 20, instead of claiming authenticated success')
  parser.add_argument('--worker',type=Path,required=True)

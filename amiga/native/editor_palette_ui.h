@@ -6,7 +6,7 @@ struct KeyEditorData {
  struct ColorMap *colormap;
  ULONG pens[EDITOR_COLOR_COUNT];
  UBYTE owned[EDITOR_COLOR_COUNT];
- int dark;
+ int dark,editable;
 };
 static struct TagItem *editor_next_tag(struct TagItem **cursor)
 {
@@ -22,11 +22,13 @@ static struct TagItem *editor_next_tag(struct TagItem **cursor)
 static void editor_palette_setup(Object *obj,struct KeyEditorData *d)
 {
  unsigned i;struct Screen *s=_screen(obj);struct DrawInfo *di;
- ULONG fallback=2;
+ ULONG fallback=light_editor?1:2;
  d->colormap=s->ViewPort.ColorMap;
- di=GetScreenDrawInfo(s);if(di){fallback=di->dri_Pens[SHINEPEN];FreeScreenDrawInfo(s,di);}
+ di=GetScreenDrawInfo(s);if(di){fallback=di->dri_Pens[light_editor?TEXTPEN:SHINEPEN];FreeScreenDrawInfo(s,di);}
  for(i=0;i<EDITOR_COLOR_COUNT;i++) {
-  ULONG rgb=editor_rgb[i];
+  static const ULONG light[]={0x152033,0x485366,0x00599d,0x834000,0xad1737,
+                              0x176329,0x632899,0x8b3f00,0x005d85,0x894400};
+  ULONG rgb=light_editor?light[i]:editor_rgb[i];
   LONG pen=ObtainBestPen(d->colormap,((rgb>>16)&255)*0x01010101UL,
     ((rgb>>8)&255)*0x01010101UL,(rgb&255)*0x01010101UL,
     OBP_Precision,PRECISION_GUI,OBP_FailIfBad,FALSE,TAG_DONE);

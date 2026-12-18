@@ -2,6 +2,7 @@
  * See Prompts/provenance.json for the upstream revision and default bodies. */
 #include "prompts.h"
 #include <string.h>
+#include <ctype.h>
 const char *prompt_string(const cJSON *item,const char *name)
 {
     const cJSON *v=cJSON_GetObjectItemCaseSensitive(item,name);
@@ -24,9 +25,25 @@ static int printable(const char *s,int multiline)
     for(;*s;s++) if(((unsigned char)*s<32 && (!multiline || (*s!='\n' && *s!='\r' && *s!='\t'))) || (unsigned char)*s==127)return 0;
     return 1;
 }
+static int prompt_contains(const char *s,const char *key)
+{
+    if(!*key)return 1;
+    for(;*s;s++){
+        size_t i=0;
+        while(key[i] && s[i] && tolower((unsigned char)s[i])==tolower((unsigned char)key[i]))i++;
+        if(!key[i])return 1;
+    }
+    return 0;
+}
+int prompt_matches(const cJSON *p,const char *key)
+{
+    return prompt_contains(prompt_string(p,"title"),key) || prompt_contains(prompt_string(p,"labels"),key);
+}
 int prompt_valid(const cJSON *p)
 {
     const char *id=prompt_string(p,"id"),*title=prompt_string(p,"title"),*body=prompt_string(p,"body");
+    const cJSON *labels=cJSON_GetObjectItemCaseSensitive(p,"labels");
+    if(labels && (!cJSON_IsString(labels) || strlen(labels->valuestring)>63 || !printable(labels->valuestring,0)))return 0;
     return *id && strlen(id)<64 && printable(id,0) && *title && strlen(title)<96 &&
         printable(title,0) && *body && strlen(body)<=8192 && printable(body,1);
 }
@@ -59,6 +76,15 @@ cJSON *prompts_resolve(cJSON *defaults,cJSON *stored)
         cJSON_DeleteItemFromObjectCaseSensitive(p,"enabled");
         cJSON_AddBoolToObject(p,"enabled",!contains(cJSON_GetObjectItemCaseSensitive(stored,"disabled"),prompt_string(p,"id")));
     }
+    /* Store labels separately so tagging a default never freezes its shipped body. */
+    cJSON_ArrayForEach(p,items){
+        cJSON *tags=cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(stored,"labels"),prompt_string(p,"id"));
+        if(tags){
+            cJSON_DeleteItemFromObjectCaseSensitive(p,"labels");
+            cJSON_AddItemToObject(p,"labels",cJSON_Duplicate(tags,1));
+            if(!prompt_valid(p))goto fail;
+        }
+    }
     result=cJSON_CreateArray();if(!result)goto fail;
     cJSON_ArrayForEach(p,cJSON_GetObjectItemCaseSensitive(stored,"order")) {
         if(cJSON_IsString(p) && (q=prompt_find(items,p->valuestring))!=NULL)
@@ -70,7 +96,7 @@ fail: cJSON_Delete(items);return NULL;
 }
 cJSON *prompts_delta(cJSON *defaults,cJSON *items)
 {
-    cJSON *root=cJSON_CreateObject(),*customs,*overrides,*deleted,*disabled,*order,*p;
+    cJSON *root=cJSON_CreateObject(),*customs,*overrides,*deleted,*disabled,*order,*p,*tags=NULL;
     if(!root || !cJSON_IsArray(items) || cJSON_GetArraySize(items)>PROMPTS_MAX)goto fail;
     customs=cJSON_AddArrayToObject(root,"customs");overrides=cJSON_AddObjectToObject(root,"overrides");
     deleted=cJSON_AddArrayToObject(root,"deletedBuiltins");disabled=cJSON_AddArrayToObject(root,"disabled");
@@ -79,6 +105,10 @@ cJSON *prompts_delta(cJSON *defaults,cJSON *items)
     cJSON_ArrayForEach(p,items) {
         const char *id=prompt_string(p,"id");cJSON *base=prompt_find(defaults,id),*copy;
         if(!prompt_valid(p) || contains(order,id))goto fail;
+        if(base && *prompt_string(p,"labels")){
+            if(!tags)tags=cJSON_AddObjectToObject(root,"labels");
+            if(!tags || !cJSON_AddStringToObject(tags,id,prompt_string(p,"labels")))goto fail;
+        }
         cJSON_AddItemToArray(order,cJSON_CreateString(id));
         if(cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(p,"enabled")))cJSON_AddItemToArray(disabled,cJSON_CreateString(id));
         if(!base) {if(!strncmp(id,"builtin:",8))goto fail;cJSON_AddItemToArray(customs,cJSON_Duplicate(p,1));}

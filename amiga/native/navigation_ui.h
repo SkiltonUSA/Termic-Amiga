@@ -160,20 +160,39 @@ static void navigation_rebuild(void)
     notify(navigation,MUIA_List_Active,MUIV_EveryTime,NAV_SELECT);
     if(!ok)message("Not enough memory to display every task. Existing work is unchanged.");
 }
+/* Only task state changes take this path. Visibility/rename operations
+ * rebuild the tree separately. The usual Running -> Review transition needs
+ * one label, even when many other Workspaces are expanded. */
 static void navigation_update(const char *path)
 {
-    struct NavigationRow *row;char labeltext[200];int i=0;
-    LONG selected,first;
+    struct NavigationRow *row;
+    char labeltext[200],*previous=NULL;
+    int i=0,filter;
+    LONG selected,first,count;
     if(!navigation)return;
-    if(!navigation_filter || value(navigation_filter,MUIA_Cycle_Active)!=NAV_ALL){navigation_rebuild();return;}
-    navigation_menu_titles();
-    selected=value(navigation,MUIA_List_Active);first=value(navigation,MUIA_List_First);
+    filter=navigation_filter?value(navigation_filter,MUIA_Cycle_Active):NAV_ACTIVE;
+    for(row=navigation_rows;row;row=row->next,i++)
+        if(row->kind && !strcmp(row->path,path))break;
+    if(!row || (filter!=NAV_ACTIVE && filter!=NAV_ALL) ||
+       (filter==NAV_ACTIVE && navigation_archived(path,0))) {
+        /* A restored task can enter the filter, or an archived one leave. */
+        navigation_rebuild();
+        return;
+    }
+    if(filter==NAV_ALL && !strcmp(path,current))navigation_menu_titles();
+    navigation_label(row,labeltext,sizeof(labeltext));
+    DoMethod(navigation,MUIM_List_GetEntry,i,&previous);
+    if(previous && !strcmp(previous,labeltext))return;
+    selected=value(navigation,MUIA_List_Active);
+    first=value(navigation,MUIA_List_First);
+    count=value(navigation,MUIA_List_Entries);
     DoMethod(navigation,MUIM_KillNotify,MUIA_List_Active);
     set(navigation,MUIA_List_Quiet,TRUE);
-    for(row=navigation_rows;row;row=row->next,i++)if(!strcmp(row->path,path)) {
-        navigation_label(row,labeltext,sizeof(labeltext));
-        DoMethod(navigation,MUIM_List_Remove,i);DoMethod(navigation,MUIM_List_InsertSingle,labeltext,i);
-    }
+    /* Insert first. If MUI runs out of memory the old row still matches
+     * the path table, so a click cannot open the wrong task. */
+    DoMethod(navigation,MUIM_List_InsertSingle,labeltext,i);
+    if(value(navigation,MUIA_List_Entries)==count+1)
+        DoMethod(navigation,MUIM_List_Remove,i+1);
     SetAttrs(navigation,MUIA_NoNotify,TRUE,MUIA_List_Active,selected,
              MUIA_List_First,first,MUIA_List_Quiet,FALSE,TAG_DONE);
     notify(navigation,MUIA_List_Active,MUIV_EveryTime,NAV_SELECT);
@@ -181,6 +200,10 @@ static void navigation_update(const char *path)
 static void navigation_toggle_pending(void)
 {
     if(!*navigation_pending)return;
+    if(navigation_is_expanded(navigation_pending)==navigation_pending_open) {
+        *navigation_pending=0;
+        return;
+    }
     navigation_expand(navigation_pending,navigation_pending_open);
     *navigation_pending=0;navigation_rebuild();
 }
@@ -211,12 +234,14 @@ static ULONG navigation_pointer(struct IntuiMessage *im)
         {
             struct RastPort rp;int arrow,start,add;
             InitRastPort(&rp);SetFont(&rp,_font(navigation));
-            arrow=TextLength(&rp,"> ",2);start=navigation_add_offset(row);add=TextLength(&rp,"[+]",3);
-            if(hit.xoffset>=start && hit.xoffset<start+add) {
+            arrow=TextLength(&rp,"> ",2);
+            if(hit.xoffset<0)return 0;
+            if(hit.xoffset>=arrow) {
+                start=navigation_add_offset(row);add=TextLength(&rp,"[+]",3);
+                if(hit.xoffset<start || hit.xoffset>=start+add)return 0;
                 strcpy(navigation_add_parent,row->path);
                 DoMethod(app,MUIM_Application_ReturnID,WF_ROW_ADD);return 1;
             }
-            if(hit.xoffset<0 || hit.xoffset>=arrow)return 0;
         }
     } else if(im->Class==IDCMP_RAWKEY && (im->Code==0x4e || im->Code==0x4f)) {
         active=(Object *)value(win,MUIA_Window_ActiveObject);
@@ -309,6 +334,7 @@ static int navigation_store(const char *target,const char *file,const char *sett
 {
     char path[PATH_SIZE];join(path,target,file);
     if(!save_text(path,setting,32)){message("Cannot save this change. The previous visibility/state is retained.");return 0;}
+    if(agent_group.count && (agent_tab_find(&agent_group,target)>=0 || !strcmp(project,target)))agent_tabs_reset();
     navigation_rebuild();flow_changed();return 1;
 }
 static void navigation_delete_finish(int confirm)

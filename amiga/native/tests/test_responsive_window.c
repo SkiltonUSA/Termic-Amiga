@@ -109,7 +109,8 @@ int main(int argc,char **argv)
    {struct Window *w=(struct Window *)value(win,MUIA_Window_Window);
     if(j==1) {
      CHECK(_mtop(findtext)+_mheight(findtext)<w->Height-w->BorderBottom);
-     CHECK(_mleft(editor_save)+_mwidth(editor_save)<=_mleft(workspace_center)+_mwidth(workspace_center));
+     Object *save=layout_compact?compact_save:editor_save;
+     CHECK(_mleft(save)>=0 && _mright(save)<w->Width && !value(save,MUIA_Disabled));
      CHECK(!value(editor_save,MUIA_Disabled));
      CHECK(!strncmp((char *)value(filename,MUIA_Text_Contents),"* main.c",8));
     }
@@ -214,7 +215,7 @@ int main(int argc,char **argv)
 done:
  termic_monitor_close();
  if(app)MUI_DisposeObject(app);navigation_free_class();
- if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
+ dispose_input_classes();
  if(workspace_class)__termic_mui_unclass(MUIMasterBase,workspace_class);
  if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);
  if(action_icon_class)__termic_mui_unclass(MUIMasterBase,action_icon_class);

@@ -1,6 +1,8 @@
 #include "messages.h"
 enum { MQ_OPEN=6500,MQ_CLOSE,MQ_ADD,MQ_REMOVE,MQ_RESUME,MQ_PAUSE,MQ_SELECT,MQ_TASK,MQ_CLEAR };
-#define MESSAGES_FILE "Termic:Config/messages.json"
+#ifndef MESSAGES_FILE
+#define MESSAGES_FILE APP_FILE(messages,"messages.json")
+#endif
 static struct MessageQueue message_queue;
 static Object *message_window,*message_list,*message_note,*message_target;
 static int message_valid_queue;

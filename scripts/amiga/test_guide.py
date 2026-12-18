@@ -8,6 +8,18 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class GuideTests(unittest.TestCase):
+    def test_walkthroughs_are_accessible_from_contents(self):
+        guide = (ROOT / "amiga/native/Termic.guide").read_text(encoding="ascii")
+        contents = guide.split("@ENDNODE", 1)[0]
+        for topic in ("FirstBuild", "FirstTiny", "ChooseTask", "Status"):
+            self.assertIn(f" LINK {topic}}}", contents)
+            chapter = guide.split(f"@NODE {topic} ", 1)[1].split("@ENDNODE", 1)[0]
+            self.assertIn(" LINK MAIN}", chapter)
+        starter = (ROOT / "amiga/native/Project/main.c").read_text()
+        for phrase in ("Termic Project", "Increment", "Reset", "Quit"):
+            self.assertIn(phrase, starter)
+            self.assertIn(phrase, guide.split("@NODE FirstBuild ", 1)[1].split("@ENDNODE", 1)[0])
+
     def test_nodes_links_and_packaging(self):
         guide = (ROOT / "amiga/native/Termic.guide").read_text(encoding="ascii")
         self.assertTrue(guide.startswith("@DATABASE Termic.guide\n"))

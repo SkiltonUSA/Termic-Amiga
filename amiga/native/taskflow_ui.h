@@ -128,7 +128,7 @@ static Object *board_list(Object **o)
         MUIA_List_DestructHook,MUIV_List_DestructHook_String,TAG_DONE);
 }
 #ifndef QUEUE_FILE
-#define QUEUE_FILE "Termic:Config/queue.json"
+#define QUEUE_FILE APP_FILE(queue,"queue.json")
 #endif
 static int flow_persist(void)
 {
@@ -236,6 +236,7 @@ static void queue_refresh(void)
         "Enabled. Tasks use the worker limit; host concurrency follows the connected proxy's capacity.");
 }
 static void flow_changed(void) {board_refresh();queue_refresh();}
+static int flow_pending(void){return flow_valid && flow_next(&task_flow)>=0;}
 static void flow_stop_races(void)
 {
     int i;char name[40];const char *c;unsigned long hash;struct MsgPort *port;

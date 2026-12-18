@@ -56,5 +56,14 @@ int main(void)
     assert(send(&s,s.id,1,"ping",",\"image_control\":true,\"session_control\":true,\"advice_control\":true",&ok)==0 && ok);
     assert(s.images_ready && s.session_ready && s.advice_ready);
     assert(send(&s,s.id,2,"ping","",&ok)==0 && ok);
+    memset(&s,0,sizeof(s));strcpy(s.id,"fixture");s.append=append;s.route_required=1;
+    assert(send(&s,s.id,1,"ping","",&ok)==-1 && !s.route_ready);
+    assert(send(&s,s.id,1,"tool",",\"name\":\"build\",\"arguments\":{}",&ok)==-1 && executed==1);
+    assert(send(&s,s.id,1,"ping",",\"route_control\":true",&ok)==0 && ok && s.route_ready);
+    assert(send(&s,s.id,2,"done",",\"status\":\"completed\",\"usage\":\"Context 901/2048, Primary 10% used\"",&ok)==1 && ok);
+    assert(!strcmp(s.metric,"Context 901/2048, Primary 10% used"));
+    memset(&s,0,sizeof(s));strcpy(s.id,"fixture");s.append=append;
+    assert(send(&s,s.id,1,"done",",\"status\":\"completed\",\"usage\":\"unexpected\\ntext\"",&ok)==1 && ok);
+    assert(!*s.metric);
     fclose(transcript);puts("Relay: stale IDs, sequence, limits, session, effort handshake and completion passed.");return 0;
 }

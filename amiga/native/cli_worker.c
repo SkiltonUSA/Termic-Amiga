@@ -51,7 +51,14 @@ static void packet_reply(struct DosPacket *p,LONG value,LONG error)
  p->dp_Res1=value;p->dp_Res2=error;p->dp_Port=c->port;PutMsg(to,p->dp_Link);
 }
 static ULONG flags(void)
-{return (c->started && !c->closing?CLI_READY:0)|(c->mode==1?CLI_RAW:0)|(c->mode==2?CLI_MEDIUM:0)|(c->closing?CLI_CLOSING:0);}
+{
+ int i,waiting=c->read!=NULL;
+ /* A zero-timeout probe is not an invitation to type. */
+ for(i=0;!waiting && i<WAITS;i++)waiting=c->waits[i].packet && c->waits[i].infinite;
+ return (c->started && !c->closing?CLI_READY:0)|(c->mode==1?CLI_RAW:0)|
+        (c->mode==2?CLI_MEDIUM:0)|(c->closing?CLI_CLOSING:0)|
+        (waiting && !c->closing?CLI_WAITING:0);
+}
 static int input(const unsigned char *,ULONG);
 static void console_queries(const unsigned char *data,ULONG size)
 {
@@ -257,7 +264,9 @@ static void waiters(void)
  for(i=0;i<WAITS;i++)if(c->waits[i].packet){
   left=c->waits[i].infinite?0:remaining(&c->waits[i].until,&now);
   if(c->input_count || c->closing || c->eof || (!left && !c->waits[i].infinite)){
-   packet_reply(c->waits[i].packet,(c->input_count || c->closing || c->eof)?DOSTRUE:DOSFALSE,0);c->waits[i].packet=NULL;
+   packet_reply(c->waits[i].packet,(c->input_count || c->closing || c->eof)?DOSTRUE:DOSFALSE,0);
+   if(c->waits[i].infinite)c->state_dirty=1;
+   c->waits[i].packet=NULL;
   }else if(left && (!next || left<next))next=left;
  }
  if(c->timer_pending){AbortIO((struct IORequest *)c->timer);WaitIO((struct IORequest *)c->timer);c->timer_pending=0;}
@@ -307,6 +316,7 @@ static void dos_packet(struct DosPacket *p)
   for(i=0;i<WAITS;i++)if(!c->waits[i].packet)break;
   if(i==WAITS){packet_reply(p,DOSFALSE,ERROR_NO_FREE_STORE);break;}
   c->waits[i].packet=p;c->waits[i].infinite=p->dp_Arg1<0;
+  if(c->waits[i].infinite)c->state_dirty=1;
   GetSysTime(&now);c->waits[i].until.tv_secs=now.tv_secs+(ULONG)p->dp_Arg1/1000000;
   c->waits[i].until.tv_micro=now.tv_micro+(ULONG)p->dp_Arg1%1000000;
   if(c->waits[i].until.tv_micro>=1000000){c->waits[i].until.tv_micro-=1000000;c->waits[i].until.tv_secs++;}break;

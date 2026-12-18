@@ -1,6 +1,6 @@
 /* Included by shortcuts_ui.h after its reference window helpers. */
 #ifndef KEYMAP_FILE
-#define KEYMAP_FILE "Termic:Config/keymap.json"
+#define KEYMAP_FILE APP_FILE(keys,"keymap.json")
 #endif
 enum { KM_OPEN=5700,KM_CLOSE,KM_SELECT,KM_ASSIGN,KM_DEFAULTS,KM_SAVE,KM_USE };
 static Object *keymap_window,*keymap_rows,*keymap_key,*keymap_mod,*keymap_note;

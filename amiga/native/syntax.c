@@ -37,6 +37,19 @@ int syntax_language(const char *path)
     if(!strcmp(ext,".rexx") || !strcmp(ext,".rx"))return 3;
     return 0;
 }
+/* Reserve the original bytes once. Only actual RGB changes spend extra space.
+ * TextEditor likes colour, but even a semicolon doesn't need two paint jobs. */
+static int syntax_room(char **out,char **w,size_t *extra,size_t n,size_t bytes)
+{
+    if(*extra < bytes){
+        size_t used=(size_t)(*w-*out), growth=n+128;
+        char *block=realloc(*out,used+n+growth+1);
+        if(!block){free(*out);return 0;}
+        *out=block;*w=block+used;*extra=growth;
+    }
+    *extra-=bytes;
+    return 1;
+}
 char *syntax_colours(const char *text, int csyntax)
 {
     /* Bright accents on a black editor surface.
@@ -45,11 +58,12 @@ char *syntax_colours(const char *text, int csyntax)
                                    "8FE3A4", "A6AFBD", "79C8FF"};
     const char *p = text, *end, *q;
     char *out, *w;
-    size_t n;
+    size_t n,extra;
     int kind, first = 1;
     if (!text || (n = strlen(text)) > 32768 || strchr(text, 27))
         return NULL;
-    out = malloc((n + 1) * 32);
+    extra=n+128;
+    out=malloc(n+extra+11);
     if (!out)
         return NULL;
     w = out;
@@ -61,6 +75,7 @@ char *syntax_colours(const char *text, int csyntax)
         kind = 0;
         if (*p == '\n')
         {
+            if(!syntax_room(&out,&w,&extra,n,10))return NULL;
             *w++ = *p++;
             memcpy(w, "\033P[E6EDF3]", 10);
             w += 10;
@@ -143,9 +158,14 @@ char *syntax_colours(const char *text, int csyntax)
                 end++;
         }
         first = 0;
+        if(!kind){
+            memcpy(w,p,end-p);w+=end-p;p=end;
+            continue;
+        }
         /* Colour is reset at each newline by TextEditor, including in comments. */
         do
         {
+            if(!syntax_room(&out,&w,&extra,n,20))return NULL;
             memcpy(w, "\033P[", 3);
             w += 3;
             memcpy(w, colour[kind], 6);
@@ -188,6 +208,9 @@ char *activity_update(struct ActivityView *v, const char *agent, const char *log
     size_t size = 64;
     int i, kind, reset;
     if (!agent || !log || strlen(agent) > 262144 || strlen(log) > 262144) return NULL;
+    if(v->agent && v->log && !strcmp(v->agent,agent) && !strcmp(v->log,log)){
+        *replace=0;return activity_copy("");
+    }
     reset = !activity_prefix(v->agent, agent) || !activity_prefix(v->log, log) || v->bytes > 4194304UL;
     parts[0] = agent + (reset ? 0 : strlen(v->agent));
     parts[1] = log + (reset ? 0 : strlen(v->log));

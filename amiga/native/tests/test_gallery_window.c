@@ -206,7 +206,7 @@ int main(int argc,char **argv)
 done:
  cli_view_cleanup();
  termic_monitor_close();if(app)MUI_DisposeObject(app);navigation_free_class();guide_free(&guide_doc);
- if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
+ dispose_input_classes();
  if(workspace_class)__termic_mui_unclass(MUIMasterBase,workspace_class);
  if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);
  if(action_icon_class)__termic_mui_unclass(MUIMasterBase,action_icon_class);

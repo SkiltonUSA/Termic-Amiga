@@ -8,7 +8,7 @@ user-selected direct API and Amiga-native execution model.
 
 The launcher on the Agent page selects a saved profile. Profiles are independent
 of projects; the selected profile ID and YOLO choice are saved in the task when
-it starts. The supplied profiles are OpenAI API and Amiga CLI. Desktop Claude,
+it starts. The supplied profiles are Tiny 2.1, OpenAI API and Amiga CLI. Desktop Claude,
 Codex and other CLI executables are not bundled or marked as installed.
 
 - Add API, Add Codex, Add Claude, Add Cursor, Add CLI, Add ARexx and
@@ -35,8 +35,8 @@ Read-only agent profiles expose reads, listing and live hardware inspection.
 They reject writes, builds and execution even if requested. Editable profiles
 support C/H and ARexx files, native builds and the run_arexx/run_program tools.
 See [Agent execution](agent-execution.md) for limits and result fields.
-API sessions are separated by profile and task. New conversation resets the
-selected profile's session. Long profile IDs use short, stable session
+API sessions are separated by profile, task and conversation. New conversation
+resets the selected profile's session in the active chat. Long profile IDs use short, stable session
 filenames so temporary saves fit classic 30-character filesystems. Existing
 short-ID sessions keep their filenames; a long-ID profile starts a fresh
 conversation after this upgrade. Usage displays actual input/output tokens
@@ -45,6 +45,15 @@ supplied by the API for each response, not a subscription quota or context-capac
 The **Codex on Mac** profile uses the [Mac relay](codex-relay.md) and ChatGPT
 sign-in. Its key, CLI arguments, token limit and usage controls are disabled;
 model, file access, tool-call limit and session resumption apply.
+
+### Conversations, accounts and local chat
+
+[Development setup](development-phases.md) covers the four chats, independent
+child tasks and saving a winner without overwriting sources. The optional
+**Proxy account** field selects a host alias. Its separate request mailbox
+requires a matching proxy. Native tools have no access to host login files.
+Ollama and LM Studio profiles provide text advice. Context size and quota
+percentages only appear when reported by a provider.
 
 ### Reasoning effort
 
@@ -171,6 +180,15 @@ Native Shell connection:
 Termic:TermicMCP --stdio
 ```
 
+The development build also supports [application profiles](development-phases.md#application-profiles-and-pi-sync).
+Enable native tools separately in each profile. For example, start
+`Termic:TermicMCP --profile work --stdio` for the work profile, or add
+`"--profile", "work"` to the connector argument list below. For file
+requests, put the profile option before `--request`. Omission selects
+`default` even when the Workbench launcher is set to another profile.
+Changing the launch selection leaves a connected client on its original
+profile. Paired clients and gateway permissions are machine-wide.
+
 A file-based CLI uses the same dispatcher:
 
 ```text
@@ -213,8 +231,8 @@ file for one connector instance; do not share it across running clients. See
 [bridge connection and recovery](ai-proxy.md#bridge-connection).
 Configure the command in the client's MCP settings. The candidate's Pi gateway
 supports [OAuth pairing and native client management](mcp-pairing.md).
-Desktop LAN discovery, peer_call and automatic Claude/Codex registration are
-not ported.
+The proxy can discover an advertised Pi gateway on the LAN. Desktop peer_call
+and automatic Claude/Codex registration are still pending.
 
 | Routine | Amiga behavior |
 | --- | --- |
@@ -226,6 +244,8 @@ not ported.
 | task_stop | Request cancellation of an MCP-created task's native worker. |
 | task_build | Start a native build in an MCP-created task. |
 | file_read / file_write | Read or save task-relative C/H files, retaining backups. |
+| schedule_list / schedule_report | Read saved schedule state by project and optional decimal ID. See [Scheduled work](scheduled-work.md). |
+| schedule_create / schedule_pause | Create a paused entry or prevent further runs. Local enablement only. |
 | scratchpad_write / scratchpad_read / scratchpad_list | Keep notes in a task's hidden .scratchpads drawer. |
 
 Project and task arguments use drawer IDs, containing letters, digits, `-` or `_`.
@@ -234,8 +254,10 @@ unsupported desktop arguments are rejected rather than silently ignored.
 Read and write payloads are bounded to 32 KiB, prompts to 8 KiB and RPC requests
 to 64 KiB. New tasks receive Git ignore rules for metadata and scratchpads.
 
-Writes and launches require tasks created by MCP, refuse active jobs and refuse
-the workspace selected in the editor. A per-task lock serializes MCP mutations.
+Task file writes and launches require tasks created by MCP. They refuse active
+jobs and the workspace selected in the editor. A per-task lock serializes these
+mutations. Schedule changes instead go through the running MUI application.
+They require a managed Workspace and local approval to enable dispatch.
 This preserves independent user workspaces. MCP can read managed task C/H files,
 but cannot read Config credentials, select arbitrary device paths or run arbitrary
 shell commands. The existing bridge grants access to the machine; this local
@@ -243,8 +265,7 @@ stdio adapter does not add its own network authentication layer.
 
 The native UI is notified through an Exec signal when MCP changes tasks or a
 worker finishes. It refreshes the task list without reloading the current editor.
-Scratchpads are exposed through MCP; a native scratchpad editing tab is not yet
-implemented. Direct API inference requires an API key. The separate Codex relay uses the
+Scratchpads are exposed through MCP and the native task-notes window (Right Amiga L). Direct API inference requires an API key. The separate Codex relay uses the
 Mac's ChatGPT sign-in; see its documentation and verification record.
 
 Protocol references: [stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio)
@@ -258,7 +279,29 @@ switches. Click the black console and type, or submit a line from the separate
 field. Arrow keys/history and backspace edit cooked Shell input; raw programs
 receive keys directly. Stop/Ctrl-C interrupts the session cooperatively.
 EndCLI closes it; Termic waits for outstanding console ownership on shutdown.
-Build/agent output remains in the Activity and Build / CLI views.
+Build/agent output remains in the Activity and Build log views.
+
+CLI changes are applied as text spans, with expired scrollback rows removed
+separately, inside one MUI Quiet update. Unchanged text is not imported again;
+generated console and log updates do not accumulate editor undo history.
+
+Disposable workspace catalogues and log snapshots share eight slots under
+`RAM:TermicCache/<instance>`, at most 256 KiB each (2 MiB of cache payload per
+Termic instance, in addition to its active view buffers). Workspace switches
+reuse a catalogue only after checking every recorded directory's metadata.
+Explicit Refresh and completed builds rescan the source drawer; use Refresh
+if another tool changes files on a filesystem with coarse timestamps.
+
+The active log reader checks metadata, reads appended bytes with prefix checks,
+and shares the result between Activity and Build. Truncation or replacement
+reloads the file. Transcripts are reloaded when changed, rather than assumed
+to be append-only. Cached snapshots are checked against the source before reuse.
+`job.log`, transcripts, source, task state and recovery files remain on disk:
+RAM is a viewing cache, not the only copy of a log. Missing, corrupt or
+unavailable caches fall back to disk. Large snapshots are not cached; cache
+writes are skipped when less than 1 MiB would remain free. Normal shutdown
+removes this instance's cache; a reboot clears any cache left by a crash.
+
 
 The mode picker provides CLI, ARexx, MicroPython, Pi Python 3 and Pi Linux.
 ARexx prefixes script arguments with RX and requires RexxMast. MicroPython is
@@ -276,6 +319,10 @@ project copying happens implicitly. Linux uses Pi paths. Native MicroPython
 continues to work offline without the Pi.
 
 The terminal has bounded 128-row scrollback and follows pane/window resizing.
+Incoming output is collected while you scroll back or select text, without
+replacing the displayed history. Return to the bottom or type to catch up.
+Text and cursor changes are drawn together; status-only replies do not repaint
+the console. Output polling is bounded so a busy Shell yields to UI input.
 Existing rows are clipped on width reduction, rather than reflowed. Amiga
 window-bounds/resize events propagate through picmd to the Pi PTY. Ctrl-D leaves
 the Python REPL; `exit` leaves Pi Linux. This is not a complete xterm emulator.

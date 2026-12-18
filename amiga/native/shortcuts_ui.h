@@ -52,6 +52,7 @@ static void show_shortcuts(void)
             Child, shortcut_column(
                 "/keymap  Show this reference       Right Amiga K  Open from any page\n"
                 "Right Amiga I  Tools > Process Monitor (from any workspace page)\n"
+                "Right Amiga /  Quick Open              Right Amiga W  Close file tab\n"
                 "Right Amiga F  Find in workspace       Right Amiga U  Review edits\n"
                 "Right Amiga T  Follow-up messages      Right Amiga D  Recovery\n\n"
                 "CLI: Return submits; Up/Down recalls Shell history; Ctrl-C interrupts.\n"
@@ -164,6 +165,10 @@ static ULONG termic_key_event(struct IntuiMessage *im)
     if ((im->Qualifier&IEQUALIFIER_REPEAT) && action!=KEY_UP && action!=KEY_DOWN &&
         action!=KEY_PAGEUP && action!=KEY_PAGEDOWN) return 1;
     switch(action) {
+    case KEY_PALETTE: queue_action(QO_OPEN);break;
+    case KEY_CHAT: queue_action(CHAT_NEXT);break;
+    case KEY_LEFT_PANEL: queue_action(UI_LEFT);break;
+    case KEY_RIGHT_PANEL: queue_action(UI_RIGHT);break;
     case KEY_SEND: queue_action(AGENT);break;
     case KEY_MODE:
         if(picker_count) set(profile_picker,MUIA_Cycle_Active,

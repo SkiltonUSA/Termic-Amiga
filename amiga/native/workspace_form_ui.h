@@ -8,7 +8,7 @@ static char workspace_form_context_caption[160];
 static char workspace_form_auto[120],workspace_form_profile_ids[PROFILE_MAX][32];
 static char workspace_form_profile_labels[PROFILE_MAX][200];
 static const char *workspace_form_profile_names[PROFILE_MAX+1];
-static int workspace_form_profiles,workspace_form_loading;
+static int workspace_form_profiles,workspace_form_loading,workspace_child,workspace_draft;
 static const char *workspace_form_modes[]={"New Workspace","Add Task","Edit Selected",NULL};
 static void workspace_form_close(void)
 {
@@ -81,11 +81,14 @@ static void workspace_form_open(int mode,const char *target)
     int i;struct NavigationRow *row;const char *selected;
     if(workspace_form_window && value(workspace_form_window,MUIA_Window_Open))return;
     if(!save_current())return;
+    workspace_child=mode==3;
+    workspace_draft=mode==4;
+    if(workspace_child || workspace_draft)mode=1;
     row=navigation_row(value(navigation,MUIA_List_Active));
     selected=target?target:row?row->path:current;
     snprintf(workspace_form_target,sizeof(workspace_form_target),"%s",selected);
     snprintf(workspace_form_parent,sizeof(workspace_form_parent),"%s",project);
-    if(target && mode==1)strcpy(workspace_form_parent,target);
+    if(target && mode==1 && !workspace_child && !workspace_draft)strcpy(workspace_form_parent,target);
     else if(row && !target)strcpy(workspace_form_parent,project_paths[row->project_index]);
     snprintf(workspace_form_source,sizeof(workspace_form_source),"%s",
         target && mode==1?target:selected);
@@ -121,6 +124,19 @@ static void workspace_form_open(int mode,const char *target)
     if(!workspace_form_window){message("Cannot open Workspace details.");return;}
     DoMethod(app,OM_ADDMEMBER,workspace_form_window);
     set(workspace_form_mode,MUIA_Cycle_Active,mode);workspace_form_load();
+    if(workspace_draft){
+        set(workspace_form_mode,MUIA_Disabled,TRUE);
+        set(workspace_form_repository,MUIA_Disabled,TRUE);
+        set(workspace_form_window,MUIA_Window_Title,"Termic: GitHub task");
+        workspace_form_notice("Create saves a local task. No agent or Git job will start.");
+    }
+    if(workspace_child){
+        set(workspace_form_window,MUIA_Window_Title,"Termic: New child agent");
+        set(workspace_form_mode,MUIA_Disabled,TRUE);
+        SetAttrs(workspace_form_repository,MUIA_NoNotify,TRUE,MUIA_String_Contents,"",MUIA_Disabled,TRUE,TAG_DONE);
+        set(workspace_form_context,MUIA_Text_Contents,"Independent source copy. Choose a profile and start it when ready.");
+        set(workspace_form_context,MUIA_ShortHelp,workspace_form_source);
+    }
     set(workspace_form_repository,MUIA_ShortHelp,"Paste https://github.com/owner/repository or owner/repository. A new Workspace title is suggested from the repository name. Git clones and worktrees live on the Pi; editable Amiga sources remain in this drawer.");
     set(workspace_form_model,MUIA_ShortHelp,"Task-local model ID for the selected agent. Blank uses its provider default. Shared agent settings are unchanged. Tiny uses its installed offline model.");
     notify(workspace_form_mode,MUIA_Cycle_Active,MUIV_EveryTime,WF_MODE);
@@ -153,6 +169,11 @@ static void workspace_form_save(void)
     mode=value(workspace_form_mode,MUIA_Cycle_Active);i=workspace_form_profile_index();
     title=(char *)value(workspace_form_title,MUIA_String_Contents);
     model_id=(char *)value(workspace_form_model,MUIA_String_Contents);
+    if((workspace_child || workspace_draft) && (mode!=1 || strcmp(workspace_form_source,current) ||
+        strcmp(workspace_form_parent,project) || navigation_deleted(current,0) ||
+        navigation_archived(current,0) || !save_current())){
+        workspace_form_notice("Return to the saved parent task and reopen this form.");return;
+    }
     if(!workspace_title_valid(title)){workspace_form_notice("Enter a name (1-119 characters).");return;}
     if(!workspace_repository((char *)value(workspace_form_repository,MUIA_String_Contents),repo,sizeof(repo))) {
         workspace_form_notice("Use https://github.com/owner/repository.");return;
@@ -199,6 +220,7 @@ static void workspace_form_save(void)
         created=1;strcpy(base,pending);
         if((mode==1 || !*repo) && !clone_sources(mode==1?workspace_form_source:template_project,base,0))goto failed;
     }
+    if(workspace_child)*repo=0;
     if(*repo) {
         if(mode==2) {
             join(path,target,".host-git.json");old=read_text(path,8192);json=old?cJSON_Parse(old):NULL;free(old);old=NULL;
@@ -226,27 +248,36 @@ static void workspace_form_save(void)
        !workspace_form_write(base,"agent-profile",candidate->id,31) ||
        !workspace_form_write(base,".agent-model.json",model_json,512) ||
        (git_json && !workspace_form_write(base,".host-git.json",git_json,8192)) ||
-       (git_json && mode!=2 && !workspace_form_write(base,".host-git-request",git_json,8192)))goto failed;
+       (git_json && mode!=2 && !workspace_draft && !workspace_form_write(base,".host-git-request",git_json,8192)))goto failed;
+    if(workspace_draft && !workspace_form_write(base,"agent-yolo","0",1))goto failed;
+    if(workspace_child){
+        const char *parent=agent_parent_key(project,current);
+        if(agent_parent_index(parent,task_paths,task_count)<0 ||
+           !workspace_form_write(base,".agent-parent",parent,PATH_SIZE-1) ||
+           !workspace_form_write(base,"agent-yolo","0",1))goto failed;
+    }
     if(mode!=2 && !Rename((STRPTR)pending,(STRPTR)target))goto failed;
+    if(workspace_child)agent_tabs_pair(target,title);
     workspace_form_close();
-    if(mode==0){load_projects();strcpy(project,target);load_tasks();}
+    if(mode==0){scan_projects();strcpy(project,target);load_tasks();}
     else {
         if(mode==1)strcpy(project,workspace_form_parent);
         scan_tasks();navigation_expand(project,1);navigation_rebuild();
-        if(mode==1)load_workspace(target);
+        if(mode==1){load_workspace(target);if(workspace_child)workspace_select(0);}
         else {
+            workspace_heading();
             /* Editing metadata must not reset the selected source/cursor. */
             if(!strcmp(current,target)) {
                 join(path,target,"task.txt");content(prompt,path,"");profiles_picker_refresh();
             }
-            navigation_update(project);
         }
     }
     flow_changed();
-    message(mode==2?"Workspace details saved.":"Workspace created. Select Start agent when ready.");
+    message(mode==2?"Details saved.":mode==1?"Task created. Press Shift F1 to start the agent.":
+            "Workspace created. Press Shift F1 to start the agent.");
     /* Uses the existing A314 queue. This prepares a Pi clone, never pushes or
      * runs the new task. Offline failures are visible and retryable via Git. */
-    if(git_json && mode!=2)launch("--host-git",0);
+    if(git_json && mode!=2 && !workspace_draft)launch("--host-git",0);
     goto done;
 failed:
     workspace_form_notice(created?"Save failed. Partial .new drawer retained; retry creates a fresh drawer.":"Cannot save all details. Check disk space; retry to finish saving.");

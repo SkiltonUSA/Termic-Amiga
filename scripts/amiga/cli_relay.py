@@ -36,6 +36,8 @@ def clean_env(provider, state):
     if provider == 'cursor':
         env['CURSOR_CONFIG_DIR'] = str(state / 'cursor')
     else:
+        if state.parent.name=='accounts':
+            env['CLAUDE_CONFIG_DIR']=str(state/'claude')
         env['ENABLE_TOOL_SEARCH'] = 'false'
         env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'] = '1'
     return env
@@ -286,6 +288,8 @@ async def terminate(proc):
 
 async def run_cli_job(bridge, job, executable, state):
     provider = job['provider']; label = NAMES[provider]
+    from host_accounts import Usage
+    usage = Usage()
     mailbox = Mailbox(bridge, job)
     proc = heartbeat = reader_task = server = cursor_config = None
     live = LiveText(mailbox)
@@ -298,7 +302,7 @@ async def run_cli_job(bridge, job, executable, state):
     from codex_relay import job_workspace
     work = job_workspace(state / (provider + '-workspace'), job)
     try:
-        await mailbox.send('ping', effort_control=True, session_control=True, image_control=True, advice_control=True)
+        await mailbox.send('ping', route_control=True, effort_control=True, session_control=True, image_control=True, advice_control=True)
         await mailbox.text('[Connecting to ' + label + ' on host...]\n')
         if provider == 'claude' and job.get('effort'):
             await mailbox.text('[Requested Claude effort: '+job['effort']+'. Model/account limits may apply.]\n')
@@ -367,6 +371,7 @@ async def run_cli_job(bridge, job, executable, state):
                         if session != saved_session:
                             await mailbox.send('session', thread=session)
                             saved_session = session
+                    usage.observe(event)
                     text.event(event)
                     if event.get('type') == 'result':
                         result = event
@@ -403,7 +408,7 @@ async def run_cli_job(bridge, job, executable, state):
         if cursor_config:
             cursor_config.unlink(missing_ok=True)
         try:
-            await mailbox.send('done', status=status)
+            await mailbox.send('done', status=status, **usage.fields())
             await bridge.remove(*(job['id'] + suffix for suffix in ('.in', '.out', '.r0', '.r1', '.stopped')))
         except Exception: status = 'failed'
     return status == 'completed' and not mailbox.broken

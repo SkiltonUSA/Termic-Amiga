@@ -1,10 +1,31 @@
-TERMIC AMIGA WORKSPACE 0.2.7 BETA
+TERMIC AMIGA WORKSPACE 0.2.8 BETA
 
 Native MUI development workspace for AmigaOS 3.x: projects and independent
 source-copy tasks, embedded source editing, offline Tiny and cloud agents,
 local builds, program execution, AmigaDOS commands and Pi Git review.
 The application and compiler run on the Amiga. No Mac, Docker, DevBench or
 LAN model server is needed at runtime.
+
+FIRST SESSION
+Open Help > Contents and choose First build to run the counter example.
+Choose Try Tiny to read a task file offline. Choose Read task status for
+queue, connection and recovery checks. Left-click a permanent menu heading
+or hold the right mouse button for the native screen menus.
+
+EDITOR AND WORKFLOW
+Right Amiga / searches filenames or actions. Type > for actions only.
+Right Amiga W closes the active file tab. Switching saves the current file.
+Task > New child agent creates a separate source copy with related tabs.
+Edit > Find definition on Pi, Find references on Pi and Check Python on Pi
+send the saved task to the Pi on request. Double-click
+a Build log location to open the corresponding source line and column.
+After querying changes or GitHub, reopen Review / GitHub to select a hunk
+or draft a task. Review external titles before passing them to an agent.
+Prompts can be found by title and labels. Right Amiga L opens notes at task,
+Workspace and all-Workspace scope. TermicMCP --schedules Demo lists saved
+schedules for the Demo drawer. With Termic open, --schedule accepts create,
+enable, pause and delete. New entries start paused. See Scheduled work in
+Help. Use the matching Pi worker for navigation.
 
 OFFLINE TINY
 Tiny 2.1 is the default for tasks without a saved agent selection. Existing
@@ -99,7 +120,11 @@ The traditional Amiga tag uses major.minor; FULL also shows the complete
 native version and its Beta designation.
 
 WORKSPACE
-Native MUI tabs select Agent, Editor, Build / CLI, Changes, Settings and Processors.
+Native MUI tabs select Agent, Editor, Build log, Changes, Settings and Processors.
+The heading shows Workspace and task names. Hover for the full path.
+Switching tasks restores the last file and cursor for up to eight tasks
+until you quit. Termic reads the file from disk and falls back to main.c
+when the old file is no longer listed.
 At 340x280 a top selector also offers Workspace, Files and CLI as
 full-width panes. At 800x500 and above, Workspace sits on the left,
 the tabbed work page in the centre, and Files above CLI on the right.
@@ -158,7 +183,7 @@ Task instructions are edited in the Agent tab, not in a second editor copy.
 
 BUILD AND RUN
 Build uses the current workspace, produces Program, and displays diagnostics
-in Build / CLI. The default compiles main.c with VBCC. Settings can save
+in Build log. The default compiles main.c with VBCC. Settings can save
 a different build command per workspace, including additional C files and
 libraries. It must produce Program.new; BuildProject promotes it on success.
 Successful nested build scripts must reach EOF, without Quit 0. A premature
@@ -217,7 +242,7 @@ and hostnames and requires TLS 1.2+. Test verified HTTPS expects HTTP 401
 without a key; it does not establish authenticated model access.
 
 SHORTCUTS
-F1 Agent; F2 Editor; F3 Build / CLI; F4 Changes; F5 Settings.
+F1 Agent; F2 Editor; F3 Build log; F4 Changes; F5 Settings.
 F6 Build; F7 Run; F8 Save; F9 New task; F10 Quit.
 Shift+F1 starts the agent; Shift+F2 focuses the new filename (Enter creates).
 Shift+F3 focuses the shell command; Shift+F4 focuses the commit message.
@@ -324,6 +349,9 @@ and the editor-selected workspace, and only target MCP-created tasks.
 See the linked Agent profiles and MCP chapters in Termic.guide.
 
 CLI, AREXX AND MICROPYTHON
+The focused input has a blinking cursor. In the black terminal pane the
+underline follows the Shell input position and pauses for selection and
+scrollback. Update TermicNative and TermicCLI together for this feature.
 The black panel below Files runs a persistent AmigaDOS Shell in the selected
 project/task directory. Type directly in it or use the separate command field.
 Modes: CLI, ARexx, MicroPython, Pi Python 3 and Pi Linux. Enter a script path
@@ -460,8 +488,8 @@ TASK BOARD, QUEUE, REVIEW AND NOTES
 Right Amiga Y: Kanban board (Backlog, Needs attention, Working, Review,
 Done, Archived). Drag idle tasks between columns or use the actions. Working
 is assigned by actual jobs; queued/running tasks reject state changes.
-Right Amiga J: persistent queue, one to four independent workers. Host proxy
-requests stay serial. Failure pauses new launches; active work can finish.
+Right Amiga J: persistent queue, one to four independent workers. Host jobs use available
+proxy capacity. Failure pauses new launches; active work can finish.
 Restart always pauses. Pause does not stop an active job.
 Queue > Broadcast creates separate task copies for selected agent profiles,
 with a shared instruction and YOLO off. Copies queue paused for inspection.
@@ -473,7 +501,7 @@ Right Amiga G: native branches and host worktree/GitHub PR controls.
 Host operations need updated Termic AI Proxy, Git and authenticated gh.
 Sync refuses dirty worktrees and does not delete host files absent on Amiga.
 PR creation requires confirmation and uses host credentials.
-Build / CLI compiler locations open the matching source line on double-click.
+Build log compiler locations open the matching source line on double-click.
 Full usage and limits: docs/task-workflow.md and the linked AmigaGuide topics.
 TermicCheck reports runtime, SDK, Git, ARexx and MicroPython dependencies.
 
@@ -485,7 +513,7 @@ focus interrupts its current program; programs must cooperate with interrupts.
 Ctrl-D leaves MicroPython/Pi Python; exit leaves Pi Linux; EndCLI ends a Shell.
 Closing Termic waits for console resources to be released. Right Amiga V
 pastes text from the clipboard (up to 1024 bytes per paste). Agent/build logs
-stay in Activity and Build / CLI. Resizing informs supported Pi PTY programs;
+stay in Activity and Build log. Resizing informs supported Pi PTY programs;
 old lines may be clipped when narrowing. This is not a complete xterm emulator.
 
 Guide presentation

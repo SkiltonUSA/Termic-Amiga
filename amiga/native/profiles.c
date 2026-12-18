@@ -64,11 +64,13 @@ void profile_session(const struct AgentProfile *p, char *out)
     if (!strcmp(p->id, "openai")) strcpy(out, "session.txt");
     else if (p->kind == 6 || p->kind == 7) sprintf(out, "session-%d-%s.txt", p->kind, p->id);
     else sprintf(out, "session-%s.txt", p->id);
-    if (strlen(out) > 26) {
+    if (*p->route || strlen(out) > 26) {
         /* Leave room for .new/.bak on 30-character filesystems. FNV-1a
          * uses explicit 32-bit halves so host and 68k generate the same key. */
         unsigned long hi = 0xcbf29ce4UL, lo = 0x84222325UL, a, b;
-        const unsigned char *id = (const unsigned char *)p->id;
+        char key[66];
+        const unsigned char *id=(const unsigned char *)key;
+        snprintf(key,sizeof(key),"%s%s%s",p->id,*p->route?"@":"",p->route);
         while (*id) {
             lo ^= *id++;
             a = (lo & 0xffffUL) * 435UL;
@@ -101,6 +103,8 @@ int profile_valid(const struct AgentProfile *p)
             return 0;
         s++;
     }
+    if(*p->route && (!profile_is_relay(p->kind) ||
+       strspn(p->route,"abcdefghijklmnopqrstuvwxyz0123456789_-")!=strlen(p->route)))return 0;
     if(!profile_hook_valid(p->before_hook) || !profile_hook_valid(p->after_hook))return 0;
     if (!single(p->name) || !single(p->model) || !single(p->command) || !single(p->args) ||
         !single(p->yolo) || !single(p->resume_args) || strpbrk(p->command, "\"*`$;<>|"))
@@ -242,6 +246,8 @@ int profiles_parse(struct AgentProfiles *p, const char *json)
         INT_FIELDS(READINT)
 #undef READINT
         /* Optional fields preserve old registries. */
+        v=cJSON_GetObjectItemCaseSensitive(row,"route");
+        if(v){if(!cJSON_IsString(v) || strlen(v->valuestring)>=sizeof(a->route))goto done;strcpy(a->route,v->valuestring);}
         v=cJSON_GetObjectItemCaseSensitive(row,"instructions");
         if(v) {
             if(!cJSON_IsString(v) || strlen(v->valuestring)>=sizeof(a->instructions))goto done;
@@ -306,6 +312,7 @@ char *profiles_json(const struct AgentProfiles *p)
         }
 #define WRITESTR(f) cJSON_AddStringToObject(row, #f, a->f);
         STR_FIELDS(WRITESTR)
+        cJSON_AddStringToObject(row,"route",a->route);
         cJSON_AddNumberToObject(row, "effort", a->effort);
         cJSON_AddNumberToObject(row,"fork",a->fork);
         cJSON_AddNumberToObject(row,"advice",a->advice);
@@ -351,11 +358,13 @@ char *profile_key(const struct AgentProfile *p)
         return NULL;
     if (!strcmp(p->id, "openai"))
         return read_preference("api-key", 512);
-    sprintf(path, TERMIC_ENV "key-%s", p->id);
+    if(APP_NAMED)snprintf(path,sizeof(path),"%s/key-%s",APP_ENV,p->id);
+    else sprintf(path, TERMIC_ENV "key-%s", p->id);
     s = read_text(path, 512);
     if (!s)
     {
-        sprintf(path, TERMIC_CONFIG "key-%s", p->id);
+        if(APP_NAMED)snprintf(path,sizeof(path),"%s/key-%s",APP_CONFIG,p->id);
+        else sprintf(path, TERMIC_CONFIG "key-%s", p->id);
         s = read_text(path, 512);
     }
     return s;

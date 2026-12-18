@@ -1,4 +1,5 @@
 #include "native.h"
+struct AppProfile app_profile;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,8 @@ char *read_text(const char *path, size_t limit)
     return text;
 }
 
+/* One worker owns one active conversation throughout a job. */
+unsigned worker_chat=1;
 static const char *task_prompt_override;
 void set_task_prompt(const char *text) {task_prompt_override=text;}
 char *read_task_prompt(void)
@@ -36,6 +39,17 @@ char *read_preference(const char *name, size_t limit)
     char path[512], *text;
     if (strcmp(name, "model") && strcmp(name, "api-key") && strcmp(name, "projects-drawer") && strcmp(name, "agents.json") && strcmp(name, "mcp-enabled") && strcmp(name,"pi-root.txt"))
         return NULL;
+    if(APP_NAMED){
+        if(!strcmp(name,"projects-drawer")){
+            if(strlen(app_profile.projects)>limit)return NULL;
+            text=malloc(strlen(app_profile.projects)+1);
+            if(text)strcpy(text,app_profile.projects);
+            return text;
+        }
+        snprintf(path,sizeof(path),"%s/%s",APP_ENV,name);text=read_text(path,limit);
+        if(!text){snprintf(path,sizeof(path),"%s/%s",APP_CONFIG,name);text=read_text(path,limit);}
+        return text;
+    }
     if (sizeof(TERMIC_ENV) + strlen(name) > sizeof(path)) return NULL;
     strcpy(path, TERMIC_ENV); strcat(path, name);
     text = read_text(path, limit);

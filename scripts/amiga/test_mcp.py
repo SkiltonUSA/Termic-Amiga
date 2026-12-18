@@ -12,7 +12,11 @@ class MCPTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp=tempfile.TemporaryDirectory(prefix='termic-mcp-')
         cls.work=Path(cls.tmp.name);cls.binary=cls.work/'mcp'
-        subprocess.run(['cc','-std=c99','-D_DARWIN_C_SOURCE','-D_DEFAULT_SOURCE','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations','-Wno-misleading-indentation','-fsanitize=address,undefined','-I',str(SRC),'-DTERMIC_CONFIG="Config/"','-DTERMIC_ENV="Env/"']+[str(SRC/f) for f in ['mcp.c','profiles.c','files.c','workspace.c','vendor/cJSON.c']]+['-o',str(cls.binary)],check=True)
+        cls.owner=cls.work/'owner'
+        flags=['cc','-std=c99','-D_DARWIN_C_SOURCE','-D_DEFAULT_SOURCE','-Wall','-Wextra','-Werror','-Wno-deprecated-declarations','-Wno-misleading-indentation','-fsanitize=address,undefined','-I',str(SRC),'-DTERMIC_CONFIG="Config/"','-DTERMIC_ENV="Env/"']
+        flags.extend(['-DAPP_PROFILES="Profiles"', '-DAPP_TEMP_ROOT="Session"'])
+        for entry,binary in [('mcp.c',cls.binary),('tests/test_schedule_owner.c',cls.owner)]:
+            subprocess.run(flags+[str(SRC/f) for f in [entry,'profiles.c','files.c','workspace.c','vendor/cJSON.c']]+['-o',str(binary)],check=True)
     @classmethod
     def tearDownClass(cls):cls.tmp.cleanup()
     def setUp(self):
@@ -34,11 +38,123 @@ class MCPTests(unittest.TestCase):
         result=self.call('task_new',project='demo',name='fixture')
         self.assertFalse(result['isError'],result)
         return self.cwd/'Projects/demo/Tasks/fixture'
+    def test_task_result_uses_selected_chat_without_reading_sibling_chats(self):
+        folder=self.create()
+        (folder/'transcript.txt').write_text('Original chat')
+        (folder/'.chat2').mkdir()
+        (folder/'.chat2/transcript.txt').write_text('New chat')
+        def result():
+            return self.call('task_result',project='demo',task='fixture')
+        self.assertEqual(result()['content'][0]['text'],'Original chat')
+        (folder/'.conversation').write_text('2')
+        self.assertEqual(result()['content'][0]['text'],'New chat')
+        (folder/'.conversation').write_text('../')
+        self.assertTrue(result()['isError'])
+
+    def test_named_profile_has_separate_access_and_workspaces(self):
+        named = self.cwd/'Profiles/work'
+        (named/'Projects/office').mkdir(parents=True)
+        (named/'Projects/office/main.c').write_text('int main(void) {return 0;}')
+        query = dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(name='project_list'))
+
+        def projects():
+            reply = subprocess.check_output([self.binary, '--profile', 'Work', '--stdio'],
+                                            input=json.dumps(query)+'\n', text=True, cwd=self.cwd)
+            return json.loads(reply)['result']
+
+        self.assertTrue(projects()['isError'])
+        (named/'mcp-enabled').write_text('1')
+        reply = projects()
+        self.assertFalse(reply['isError'])
+        self.assertIn('office', str(reply))
+        self.assertNotIn('demo', str(reply))
+        self.assertNotIn('office', str(self.call('project_list')))
+        session = self.cwd/'Session/work'
+        session.mkdir(parents=True)
+        (session/'mcp-enabled').write_text('0')
+        self.assertTrue(projects()['isError'])
+        self.assertFalse(self.call('project_list')['isError'])
+
+    def test_schedule_reports(self):
+        item = dict(id=1, name="Daily", source="Projects/demo", workspace="Projects/demo",
+                    profile="codex", instruction="private prompt", last_path="Projects/demo/Tasks/Run",
+                    due=86400, claimed=1, message_id=0, runs=1, repeat=1, action=0,
+                    enabled=1, state=2, result=0)
+        other = dict(item,id=2,workspace="Projects/Other",name="Other Workspace")
+        store = self.cwd/'Config/schedules.json'
+        store.write_text(json.dumps(dict(version=1,next_id=3,items=[item,other])))
+        report = self.call('schedule_report', project='demo', id='1')
+        self.assertFalse(report['isError'], report)
+        rows = json.loads(report['content'][0]['text'])
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['result'],0)
+        self.assertNotIn('private prompt',str(rows))
+        self.assertEqual(json.loads(subprocess.check_output([self.binary,'--schedules','demo'],cwd=self.cwd)),rows)
+        self.assertTrue(self.call('schedule_report',project='demo',id='2')['isError'])
+        store.write_text('{')
+        self.assertTrue(self.call('schedule_list',project='demo')['isError'])
+    def test_schedule_changes_require_owner_and_explicit_enable(self):
+        create = dict(project='demo', name='Daily build', due_local='2090-02-01 10:30',action='build')
+        def refused(**overrides):
+            reply = self.call('schedule_create', **(create | overrides))
+            self.assertTrue(reply['isError'])
+            return reply['content'][0]['text']
+        self.assertIn('Open the updated',refused())
+        for invalid in [dict(name='x'*80),dict(project='../demo'),dict(task='unknown'),
+                        dict(action='agent'),dict(due_local='2090-02-29 10:30'),dict(repeat='often'),
+                        dict(action='message',agent='tiny',instruction='x'*4097)]:
+            self.assertNotIn('Open the updated',refused(**invalid))
+        self.assertIn('Open the updated',refused(action='message',agent='tiny',instruction='/help'))
+        self.assertIn('Open the updated',self.call('schedule_pause',project='demo',id='3')['content'][0]['text'])
+        for ident in ['0','+1','01','1.0','9999999999','1junk']:
+            self.assertIn('decimal',self.call('schedule_pause',project='demo',id=ident)['content'][0]['text'])
+        for name, args in [('schedule_create',dict(create,enabled='1')),
+                           ('schedule_enable',dict(project='demo',id='1')),
+                           ('schedule_delete',dict(project='demo',id='1'))]:
+            self.assertEqual(self.rpc('tools/call',dict(name=name,arguments=args))['error']['code'],-32602)
+        (self.cwd/'Env/mcp-enabled').write_text('0')
+        self.assertIn('disabled',refused())
+        (self.cwd/'in.json').write_text(json.dumps(create))
+        for args in [('create','in.json'),('pause','demo','1'),('enable','demo','1'),('delete','demo','1')]:
+            proc=subprocess.run([self.binary,'--schedule',*args],cwd=self.cwd,text=True,capture_output=True)
+            self.assertEqual(proc.returncode,20)
+            self.assertIn('Open the updated',proc.stderr)
+        self.assertFalse((self.cwd/'Config/schedules.json').exists())
+
+    def test_cli_mcp_schedule_lifecycle_with_fixture_owner(self):
+        self.binary=self.owner
+        def cli(*args, success=True):
+            proc=subprocess.run([self.binary,*args],cwd=self.cwd,text=True,capture_output=True)
+            self.assertEqual(proc.returncode,0 if success else 20,proc.stderr)
+            if success: return json.loads(proc.stdout)
+        create = dict(project='demo', name='Daily build', due_local='2026-12-12 10:30',
+                      action='build', repeat='weekdays')
+        reply=self.call('schedule_create',**create)
+        self.assertEqual(json.loads(reply['content'][0]['text']),dict(id='1',status='paused'))
+        self.assertEqual(cli('--schedules','demo','1')[0]['due_local'],'2026-12-14 10:30')
+        self.assertEqual(cli('--schedule','enable','demo','1')['status'],'enabled')
+        cli('--schedule','delete','demo','1',success=False)
+        self.assertFalse(self.call('schedule_pause',project='demo',id='1')['isError'])
+        self.assertFalse(cli('--schedules','demo','1')[0]['enabled'])
+        self.assertEqual(cli('--schedule','delete','demo','1')['status'],'deleted')
+        self.assertEqual(cli('--schedules','demo'),[])
+        self.create()
+        (self.cwd/'in.json').write_text(json.dumps(dict(create,action='message',agent='tiny',
+                                                   instruction='/docs cli',task='fixture')))
+        self.assertEqual(cli('--schedule','create','in.json'),dict(id='2',status='paused'))
+        self.assertTrue(self.call('schedule_pause',project='demo',id='1')['isError'])
+        result=self.call('schedule_report',project='demo',id='2')
+        self.assertNotIn('/docs cli',str(result))
+        self.assertIn('message',str(result))
+        (self.cwd/'Config/schedules.json').write_text('{')
+        self.assertTrue(self.call('schedule_create',**create)['isError'])
+        self.assertEqual((self.cwd/'Config/schedules.json').read_text(),'{')
+
     def test_protocol(self):
         self.assertEqual(self.rpc('initialize')['result']['protocolVersion'],'2025-11-25')
         self.assertIn('2026-07-28',self.rpc('server/discover')['result']['supportedVersions'])
-        tools=self.rpc('tools/list')['result']['tools'];self.assertEqual(len(tools),15)
-        self.assertEqual(len({x['name'] for x in tools}),15)
+        tools=self.rpc('tools/list')['result']['tools'];self.assertEqual(len(tools),19)
+        self.assertEqual(len({x['name'] for x in tools}),19)
         modern=self.rpc('tools/list',{'_meta':{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}})['result']
         self.assertEqual(modern['resultType'],'complete')
         self.assertEqual(modern['_meta']['io.modelcontextprotocol/serverInfo']['name'],'termic-amiga')

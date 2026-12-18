@@ -41,6 +41,10 @@ def validate_job(job):
     provider = job.get('provider', 'codex')
     if provider not in ('codex', 'claude', 'cursor', 'git') or (job['protocol'] == 1 and provider != 'codex'):
         raise ValueError('Unsupported relay provider')
+    if type(job.get('chat',1)) is not int or not 1<=job.get('chat',1)<=4:
+        raise ValueError('Invalid conversation slot')
+    if 'route' in job and (provider=='git' or not isinstance(job['route'],str) or not re.fullmatch('[a-z0-9_-]{1,31}',job['route'])):
+        raise ValueError('Invalid proxy account')
     if type(job.get('fork_session', False)) is not bool or (job.get('fork_session') and provider not in ('codex', 'claude')):
         raise ValueError('Session fork is supported only by Codex and Claude')
     if type(job.get('advice', False)) is not bool or (job.get('advice') and provider not in ('codex', 'claude')):
@@ -623,6 +627,8 @@ async def codex_session(codex, job, config):
 # remain part of the same job lifetime. The model thinks; we keep the receipts.
 async def run_job(bridge, job, executable, home, work):
     mailbox = Mailbox(bridge, job)
+    from host_accounts import Usage
+    usage = Usage()
     codex = Codex(executable, home, work)
     thread = turn = None
     heartbeat = None
@@ -635,7 +641,7 @@ async def run_job(bridge, job, executable, home, work):
     from agent_advice import Advice, NAME, guarded
     advice = Advice(job, executable, home=home, work=work)
     try:
-        await mailbox.send('ping', effort_control=True, session_control=True, image_control=True, advice_control=True)
+        await mailbox.send('ping', route_control=True, effort_control=True, session_control=True, image_control=True, advice_control=True)
         await mailbox.text('[Connecting to Codex on Mac...]\n')
         await codex.start()
         print("Codex connected using ChatGPT sign-in.", flush=True)
@@ -689,6 +695,7 @@ async def run_job(bridge, job, executable, home, work):
                 await asyncio.gather(get_event, return_exceptions=True)
                 await heartbeat
             event = await get_event
+            usage.observe(event)
             method, params = event.get('method'), event.get('params', {})
             if method == '_disconnected':
                 raise RuntimeError('Codex disconnected')
@@ -756,7 +763,7 @@ async def run_job(bridge, job, executable, home, work):
         await codex.close()
         image_dir.cleanup()
         try:
-            await mailbox.send('done', status=status if status in ('completed', 'failed', 'interrupted') else 'failed')
+            await mailbox.send('done', status=status if status in ('completed', 'failed', 'interrupted') else 'failed', **usage.fields())
             await bridge.remove(*(job['id'] + suffix for suffix in ('.in', '.out', '.r0', '.r1', '.stopped')))
         except Exception:
             status = 'failed'
@@ -768,12 +775,16 @@ async def dispatch_job(bridge, job, args):
     if provider=='git':
         from git_service import run_git_job
         return await run_git_job(bridge,job,args.state_dir)
+    from host_accounts import LOCAL, local_chat, route_for
+    provider,state = route_for(args.state_dir,job)
+    if provider in LOCAL:
+        return await local_chat(bridge,job,state,provider)
     if provider == 'codex':
-        home, work = prepare_home(args.state_dir, args.auth_home)
+        home, work = prepare_home(state, state/'codex' if job.get('route') else args.auth_home)
         work = job_workspace(work, job)
         return await run_job(bridge, job, args.codex, home, work)
     from cli_relay import run_cli_job
-    return await run_cli_job(bridge, job, getattr(args, provider), args.state_dir)
+    return await run_cli_job(bridge, job, getattr(args, provider), state)
 
 
 def job_workspace(root, job):
@@ -781,6 +792,8 @@ def job_workspace(root, job):
     # Never interpret the Amiga path as a path on the host.
     if job.get('protocol') == 3:
         key = job['workspace'].casefold() + '\0' + job['profile'].casefold()
+        if job.get('chat',1)!=1:
+            key += '\0chat' + str(job['chat'])
         root = root / hashlib.sha256(key.encode()).hexdigest()[:32]
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     return root
@@ -832,6 +845,9 @@ async def serve(args):
                         if connection_failure(error): raise
                         print('Provider unavailable: ' + type(error).__name__, flush=True)
                         box = Mailbox(bridge, job)
+                        if job.get('route'):
+                            await box.send('ping', route_control=True, effort_control=True,
+                                           session_control=True, image_control=True, advice_control=True)
                         await box.text('[Host agent unavailable. Open AI Proxy and check sign-in.]\n')
                         await box.send('done', status='failed')
                         ok = False

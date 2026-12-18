@@ -12,7 +12,7 @@ static void scroll(struct CliTerminal *t)
 {
  int line;
  if(t->history_count<CLI_TERM_HISTORY){line=(t->history_start+t->history_count)%CLI_TERM_HISTORY;t->history_count++;}
- else{line=t->history_start;t->history_start=(t->history_start+1)%CLI_TERM_HISTORY;}
+ else{line=t->history_start;t->history_start=(t->history_start+1)%CLI_TERM_HISTORY;t->discarded++;}
  memcpy(t->history+line*t->cols,t->cells,t->cols*sizeof(*t->cells));
  memmove(t->cells,t->cells+t->cols,(t->rows-1)*t->cols*sizeof(*t->cells));
  erase(t,(t->rows-1)*t->cols,t->rows*t->cols);
@@ -48,6 +48,7 @@ int cli_terminal_resize(struct CliTerminal *t,int cols,int rows)
  for(y=0;y<rows && y+offset<t->rows;y++)for(x=0;x<cols && x<t->cols;x++)
   cells[y*cols+x]=t->cells[(y+offset)*t->cols+x];
  free(t->cells);free(t->history);t->cells=cells;t->history=history;
+ t->discarded+=total-keep;
  t->history_count=keep;t->history_start=0;t->cols=cols;t->rows=rows;
  t->x=bounded(t->x,0,cols-1);t->y=bounded(t->y-offset,0,rows-1);
  t->saved_x=bounded(t->saved_x,0,cols-1);t->saved_y=bounded(t->saved_y,0,rows-1);
@@ -168,4 +169,37 @@ char *cli_terminal_display(const struct CliTerminal *t)
   if(line+1<t->history_count+t->rows){*w++='\n';pen=-1;}
  }
  *w=0;return text;
+}
+
+int cli_display_patch(const char *old,const char *next,struct CliPatch *p)
+{
+ size_t a=0,b=0,ae=strlen(old),be=strlen(next),end,i;int line=0;
+ memset(p,0,sizeof(*p));
+ if(!strcmp(old,next))return 0;
+ /* Only keep complete lines: a colour prefix belongs to the whole line. */
+ while(old[a] && next[b]){
+  const char *nl=strchr(old+a,'\n');size_t n;
+  if(!nl)break;n=(size_t)(nl-(old+a))+1;
+  if(be-b<n || memcmp(old+a,next+b,n))break;
+  a+=n;b+=n;line++;
+ }
+ p->start=a;p->first=line;
+ while(ae>a && be>b){
+  size_t as=ae,bs=be;
+  /* Include a trailing newline with its preceding line. */
+  if(as && old[as-1]=='\n')as--;
+  if(bs && next[bs-1]=='\n')bs--;
+  while(as>a && old[as-1]!='\n')as--;
+  while(bs>b && next[bs-1]!='\n')bs--;
+  if(ae-as!=be-bs || memcmp(old+as,next+bs,ae-as))break;
+  ae=as;be=bs;
+ }
+ p->old_end=ae;p->new_end=be;p->last=line;
+ for(i=a;i<ae;i++){
+  if(old[i]=='\n'){p->last++;p->column=0;}
+  else if(old[i]==27){
+   end=i;while(end<ae && old[end]!=']')end++;i=end;
+  }else p->column++;
+ }
+ return 1;
 }

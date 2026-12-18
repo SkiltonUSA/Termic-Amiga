@@ -7,6 +7,7 @@
  * disabled and order. Unedited defaults follow the shipped library. */
 const char *prompt_string(const cJSON *item, const char *name);
 cJSON *prompt_find(cJSON *items, const char *id);
+int prompt_matches(const cJSON *item,const char *key);
 int prompt_valid(const cJSON *item);
 cJSON *prompts_resolve(cJSON *defaults, cJSON *stored);
 cJSON *prompts_delta(cJSON *defaults, cJSON *items);

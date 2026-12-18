@@ -274,6 +274,15 @@ class ConfigTests(unittest.TestCase):
 
 
 class StdioIdleTests(unittest.IsolatedAsyncioTestCase):
+    def test_connector_pins_a_safe_profile(self):
+        import argparse
+        from mcp_bridge import native_command
+        self.assertEqual(native_command('default'), 'Termic:TermicMCP')
+        self.assertEqual(native_command('Work-2'), 'Termic:TermicMCP --profile work-2')
+        for invalid in ('', '../work', '2nd', 'work --stdio', 'x'*21, 'work\n', 'münchen'):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                native_command(invalid)
+
     async def test_waiting_client_releases_after_async_job_finishes(self):
         import mcp_bridge
         from unittest.mock import AsyncMock

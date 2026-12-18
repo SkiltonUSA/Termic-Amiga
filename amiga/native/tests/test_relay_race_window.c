@@ -54,7 +54,7 @@ finish:
     for(i=0;i<16;i++)if(jobs[i].active)cancel_at(jobs[i].path);
     for(i=0;i<600 && any_jobs();i++){poll_jobs();Delay(5);}
     cli_view_cleanup();termic_monitor_close();if(app)MUI_DisposeObject(app);navigation_free_class();
-    if(keyeditor_class)__termic_mui_unclass(MUIMasterBase,keyeditor_class);
+    dispose_input_classes();
     if(workspace_class)__termic_mui_unclass(MUIMasterBase,workspace_class);
     if(board_list_class)__termic_mui_unclass(MUIMasterBase,board_list_class);
     if(action_icon_class)__termic_mui_unclass(MUIMasterBase,action_icon_class);
